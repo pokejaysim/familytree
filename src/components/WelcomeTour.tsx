@@ -128,19 +128,28 @@ export default function WelcomeTour({ data, meId, role, onClose, onStart, onOpen
     return () => cancelAnimationFrame(raf)
   }, [paused, done, total])
 
-  // The music follows the clock: it stops with Pause, and is pulled back in step after a jump or a hidden tab.
-  const second = Math.floor(t / 1000)
+  // The music: it stops with Pause and with a hidden tab, and is put in step with the picture only when it
+  // starts or the member jumps. It is never nudged while playing: on phones each nudge is an audible gap.
+  const now = useRef(0)
+  now.current = t
+  const cue = (ms: number) => { const a = audio.current; if (a && sound) a.currentTime = ms / 1000 }
   useEffect(() => {
     const a = audio.current
     if (!a) return
-    if (!sound || paused) { a.pause(); return }
-    if (Math.abs(a.currentTime - t / 1000) > 0.4) a.currentTime = t / 1000
-    if (a.paused && !a.ended) a.play().catch(() => setSound(false))
-    // Checked once a second (and on Pause or the music button), not every frame.
-  }, [sound, paused, second])
+    const run = () => {
+      if (!sound || paused || document.hidden) { a.pause(); return }
+      if (a.paused) {
+        a.currentTime = now.current / 1000
+        a.play().catch(() => setSound(false))
+      }
+    }
+    run()
+    document.addEventListener('visibilitychange', run)
+    return () => document.removeEventListener('visibilitychange', run)
+  }, [sound, paused])
 
-  const jump = (ch: number) => { setT(starts[beats.findIndex((b) => b.chapter === ch)]); setPaused(false) }
-  const replay = () => { setT(0); setPaused(false); playBtn.current?.focus() }
+  const jump = (ch: number) => { const to = starts[beats.findIndex((b) => b.chapter === ch)]; setT(to); cue(to); setPaused(false) }
+  const replay = () => { setT(0); cue(0); setPaused(false); playBtn.current?.focus() }
   useEffect(() => { playBtn.current?.focus() }, [])
   useEffect(() => { if (done) endBtn.current?.focus() }, [done])
   useEffect(() => {
