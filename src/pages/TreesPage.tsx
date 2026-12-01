@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { BookOpen, GitFork, Newspaper, Plus, Search } from 'lucide-react'
+import { BookOpen, GitFork, Newspaper, Plus, Search, CirclePlay } from 'lucide-react'
+import { replayWelcome } from '../lib/welcome'
 import EmptyState from '../components/EmptyState'
 import { useCreateTree, useTree, useTreeData, useTrees } from '../lib/queries'
 import { useIsAdmin } from '../lib/profile'
@@ -115,6 +116,9 @@ function Cover({ treeId }: { treeId: string }) {
           </button>
         )}
         <LatestNews />
+        <button className="mt-3 flex items-center gap-2 text-[16px] text-brass underline underline-offset-4 hover:text-moss" onClick={replayWelcome}>
+          <CirclePlay size={17} /> Watch the welcome video
+        </button>
       </div>
       <GettingStarted treeId={treeId} hasForeword={!!(tree.foreword || tree.intro)} onFind={() => setFinding(true)} onRead={() => setReading(true)} />
       {finding && data && (

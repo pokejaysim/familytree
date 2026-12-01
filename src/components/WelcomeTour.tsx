@@ -192,7 +192,7 @@ export default function WelcomeTour({ data, meId, role, onClose, onStart, onOpen
                 {onOpenMap && <button className="btn-ghost" onClick={(e) => { e.stopPropagation(); onOpenMap() }}>Open the map</button>}
                 <button className="btn-ghost" onClick={(e) => { e.stopPropagation(); replay() }}><RotateCcw size={15} /> Watch again</button>
               </div>
-              <p className="text-center text-[14px] text-ink-mute">You can watch this again any time from Help.</p>
+              <p className="text-center text-[14px] text-ink-mute">You can watch this again any time from the home page.</p>
             </div>
           )}
         </div>
