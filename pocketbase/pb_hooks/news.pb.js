@@ -59,7 +59,7 @@ routerAdd("POST", "/api/sft/news/{id}/send", (e) => {
   let failed = 0
   for (const u of batch) {
     const first = (u.getString("name").trim().split(/\s+/)[0] || "").replace(/[\x00-\x1f\x7f<>&"]+/g, "")
-    const off = `${meta.appURL}/?news-off=${u.id}.${u.getString("unsub_key")}`
+    const off = `${meta.appURL}/?news-off=${encodeURIComponent(u.id)}.${encodeURIComponent(u.getString("unsub_key"))}`
     try {
       $app.newMailClient().send(new MailerMessage({
         from: { address: meta.senderAddress, name: meta.senderName },

@@ -113,7 +113,7 @@ export default function LoginPage({ notice }: { notice?: Notice }) {
             <div>
               <label htmlFor={pwId} className="label">Password</label>
               <div className="relative">
-                <input id={pwId} className="input pr-20" type={showPassword ? 'text' : 'password'} required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+                <input id={pwId} className="input pr-20" type={showPassword ? 'text' : 'password'} required minLength={8} maxLength={71} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
                 <button type="button" className="absolute inset-y-0 right-0 flex items-center gap-1 px-3 text-[14px] text-ink-mute hover:text-moss" aria-pressed={showPassword} onClick={() => setShowPassword((s) => !s)}>
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}{showPassword ? 'Hide' : 'Show'}
                 </button>

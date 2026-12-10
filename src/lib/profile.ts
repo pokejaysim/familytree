@@ -68,9 +68,10 @@ export const usePendingCount = (enabled: boolean) =>
     queryFn: async () => (await call(pb.send<{ members: number }>('/api/sft/counts', {}))).members ?? 0,
   })
 
-export const useMembers = () =>
+export const useMembers = (enabled = true) =>
   useQuery({
     queryKey: ['members'],
+    enabled,
     queryFn: async () => (await call(pb.collection('users').getFullList({ sort: 'status,-created' }))).map(toProfile),
   })
 
@@ -98,8 +99,8 @@ export function useLinkMember() {
   })
 }
 
-/** Send a member a password reset link, the same email they could ask for themselves. */
-export const sendResetLink = (email: string) => call(pb.collection('users').requestPasswordReset(email))
+/** Send a member a password reset link (admin-only endpoint, exempt from public rate limits). */
+export const sendResetLink = (email: string) => call(pb.send('/api/sft/send-reset', { method: 'POST', body: { email } }))
 
 /** Record that the signed-in member has seen the welcome video, so it doesn't play again on any device. */
 export const markWelcomed = () => call(pb.send('/api/sft/welcomed', { method: 'POST' }))

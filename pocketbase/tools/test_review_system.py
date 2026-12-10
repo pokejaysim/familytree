@@ -312,7 +312,30 @@ call("PATCH", f"/api/collections/users/records/{editor_id}", editor, {"last_seen
 call("PATCH", f"/api/collections/users/records/{editor_id}", editor, {"welcomed_at": ""})
 after = rec("users", editor_id)[1]
 check(after["last_seen"] == before["last_seen"] and after["welcomed_at"] == before["welcomed_at"], "a member can't change their own last visit or welcome record")
+_uk = call("PATCH", f"/api/collections/users/records/{editor_id}", editor, {"unsub_key": "aaaaaaaaaaaaaaaaaaaaaaaa"})
+# PocketBase ignores hidden fields sent by non-superusers (200, nothing changed), and the rule refuses it too.
+check(rec("users", editor_id)[1]["unsub_key"] == before["unsub_key"], "a member can't overwrite their own unsubscribe key")
 check(call("GET", "/api/collections/people/records", pending)[1].get("totalItems", 0) == 0, "an account waiting for approval sees nobody in the tree")
+# Signed-out visitors must not read trashed uploads (owner = "") or orphaned change requests (author = "").
+trashed = create("media", {"tree": tree, "person": dad, "caption": "Trash test"}, {"file": ("trash.png", png(9), "image/png")})
+_d = call("DELETE", f"/api/collections/media/records/{trashed['id']}", su)
+if _d[0] != 204: sys.exit(f"delete media to create trash upload failed: {_d[0]} {_d[1]}")
+check(call("GET", "/api/collections/uploads/records")[1].get("totalItems", 0) == 0, "someone not signed in can't see trashed uploads")
+ghost_id, ghost_tok = login_as("editor")
+s_g, b_g = submit(ghost_tok, [{"table": "people", "op": "update", "key": {"id": dad}, "data": {"nickname": "Orphan"}}])
+check(s_g == 200, "test editor can submit a request before their account is removed")
+must(call("PATCH", f"/api/collections/users/records/{ghost_id}", admin, {"status": "declined"}), "decline test editor")
+check(call("GET", "/api/collections/change_requests/records", ghost_tok)[1].get("totalItems", 0) == 0, "a declined member can no longer read their past change requests")
+_d = call("DELETE", f"/api/collections/users/records/{ghost_id}", su)
+if _d[0] != 204: sys.exit(f"delete test editor to orphan request failed: {_d[0]} {_d[1]}")
+check(call("GET", "/api/collections/change_requests/records")[1].get("totalItems", 0) == 0, "someone not signed in can't read orphaned change requests")
+# A pending account can't self-register more accounts or use email-change / verification endpoints to send mail.
+check(call("POST", "/api/collections/users/records", pending, {"email": "spam-by-pending@example.test", "password": "longpassword1", "passwordConfirm": "longpassword1"})[0] != 200, "a signed-in account can't create other accounts")
+check(call("POST", "/api/collections/users/request-email-change", pending, {"newEmail": "victim@example.test"})[0] == 403, "self-serve email change is blocked")
+check(call("POST", "/api/collections/users/request-verification", pending, {"email": "newcomer@example.test"})[0] == 403, "self-serve email verification resend is blocked")
+# Cross-tree relations are refused on insert and update.
+check(submit(admin, [{"table": "events", "op": "insert", "data": {"person": stranger, "type": "residence"}}])[0] == 400, "an insert can't link to a person in another tree")
+check(submit(editor, [{"table": "family_children", "op": "update", "key": {"id": fc}, "data": {"sort_order": 1}}])[0] == 400, "updating a child link directly is refused")
 
 print("The server's admin side is closed to the internet")
 def via_cloudflare(method, path, token=None, body=None):
@@ -327,6 +350,8 @@ for spelling in ("_superusers", "_SUPERUSERS", "_SuperUsers", sid):
     check(via_cloudflare("POST", f"/api/collections/{spelling}/auth-with-password", None, creds) == 404, f"the admin sign-in is closed from the internet, spelled {spelling if spelling != sid else 'by its id'}")
 check(via_cloudflare("POST", "/api/collections/_SUPERUSERS/request-password-reset", None, {"email": os.environ["SU_EMAIL"]}) == 404, "...and so is its password reset")
 check(via_cloudflare("GET", "/_/") == 404 and via_cloudflare("GET", "/api/settings", su) == 404 and via_cloudflare("GET", "/api/collections/users/records", su) == 404, "the dashboard and an admin token don't work from the internet")
+check(all(via_cloudflare("GET", p) == 404 for p in ("/api/backups/test.zip?token=abc", "/api/settings", "/api/logs", "/api/crons", "/api/collections"))
+      and via_cloudflare("POST", "/api/batch", None, {"requests": []}) == 404, "admin-only API paths and batch are closed from the internet even without an auth header")
 check(call("GET", "/api/settings", su)[0] == 200, "the admin side still works from the home network (Tailscale)")
 check(via_cloudflare("GET", "/api/collections/people/records", editor) == 200 and via_cloudflare("POST", "/api/collections/users/auth-with-password", None, {"identity": "x@example.test", "password": "wrong-password"}) == 400, "members are unaffected")
 
@@ -503,6 +528,10 @@ nb = rec("users", newbie["id"])[1]
 check(len(nb.get("unsub_key", "")) == 24 and nb["unsub_key"] != "chosen-by-me-0000000000" and nb["news_emails_off"] is False, "a new sign-up gets its own random key and starts with the emails on")
 check(must(call("POST", "/api/sft/news/emails", viewer, {"on": True})) == {"on": True} and rec("users", viewer_id)[1]["news_emails_off"] is False, "...and a member can switch them back on")
 check(call("DELETE", f"/api/collections/news/records/{post['id']}", editor)[0] != 204 and call("DELETE", f"/api/collections/news/records/{post['id']}", admin)[0] == 204, "only an admin can delete a post")
+# Admin password reset helper endpoint
+before_mails = len(MAILS)
+check(call("POST", "/api/sft/send-reset", editor, {"email": editor_email})[0] == 403, "only an admin can send password reset links via /api/sft/send-reset")
+check(call("POST", "/api/sft/send-reset", admin, {"email": editor_email})[0] == 200 and len(MAILS) == before_mails + 1, "the admin can send a password reset link via /api/sft/send-reset")
 must(call("PATCH", "/api/settings", su, {"smtp": {"enabled": False}, "meta": {"senderAddress": before_settings["meta"]["senderAddress"], "appURL": before_settings["meta"]["appURL"]}}), "put email back")
 smtp.shutdown()
 

@@ -11,7 +11,7 @@ import SupportLine from '../components/SupportLine'
 
 export default function SourcesPage() {
   const { treeId = '' } = useParams()
-  const { data: sources, isLoading } = useSources(treeId)
+  const { data: sources, isLoading, error } = useSources(treeId)
   const create = useSubmit(treeId)
   const saveLabel = useSaveLabel()
   const [adding, setAdding] = useState(false)
@@ -26,6 +26,7 @@ export default function SourcesPage() {
         {canEdit && <button className="btn-primary" onClick={() => setAdding(true)}><Plus size={16} /> Add source</button>}
       </div>
       {isLoading && <p className="text-ink-mute">Loading…</p>}
+      {error && <p className="text-danger">Couldn’t load sources: {error.message}</p>}
       {sources?.length === 0 && <EmptyState art="family-archive" wide title="No sources yet." text="Add the family book, a letter, a certificate or a recorded interview, then cite it on the profiles it backs up." action={canEdit ? { label: 'Add a source', onClick: () => setAdding(true) } : undefined} />}
       <ul className="divide-y divide-line rounded-lg border border-line bg-white">
         {sources?.map((s) => (

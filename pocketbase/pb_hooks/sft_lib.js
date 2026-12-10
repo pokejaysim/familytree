@@ -94,6 +94,7 @@ function usableUpload(app, uploadId, author) {
 function prepareChange(app, treeId, c, author) {
   if (!c || !EDITABLE.includes(c.table)) fail(`Changes to ${c && c.table} are not supported.`)
   if (!["insert", "update", "delete"].includes(c.op)) fail(`Unknown operation ${c.op}.`)
+  if (c.table === "family_children" && c.op === "update") fail("Child links can't be updated directly; remove and add again.")
   const collection = app.findCollectionByNameOrId(c.table)
   const data = c.data && typeof c.data === "object" ? c.data : {}
   checkFields(collection, Object.keys(data), c.table === "media" ? ["upload"] : [])
@@ -121,6 +122,20 @@ function saveWithFileFrom(app, toRec, toField, fromRec, fromField) {
   }
 }
 
+/** Refuse any relation that points to a record in a different tree. */
+function checkRelationsInTree(app, collection, rec, treeId) {
+  for (const field of collection.fields) {
+    if (field.type() !== "relation") continue
+    const val = rec.getString(field.name)
+    if (!val) continue
+    let targetCol = ""
+    try { targetCol = app.findCollectionByNameOrId(field.collectionId).name } catch (_) { continue }
+    if (!EDITABLE.includes(targetCol)) continue
+    const target = findOrNull(app, targetCol, val)
+    if (target && !inTree(app, targetCol, target, treeId)) fail(MSG.gone)
+  }
+}
+
 /** Apply one change. `author` is who suggested it (only their own pending uploads may be used). */
 function applyChange(app, treeId, c, author) {
   const collection = app.findCollectionByNameOrId(c.table)
@@ -137,6 +152,7 @@ function applyChange(app, treeId, c, author) {
       if (k === "upload" || k === "created_at" || k === "updated_at" || k === "file") continue
       rec.set(k, values[k])
     }
+    checkRelationsInTree(app, collection, rec, treeId)
     if (c.table === "media") {
       const upload = usableUpload(app, data.upload, author)
       saveWithFileFrom(app, rec, "file", upload, "file")
@@ -155,7 +171,10 @@ function applyChange(app, treeId, c, author) {
       rec.set(k, data[k])
       changed = true
     }
-    if (changed) app.save(rec)
+    if (changed) {
+      checkRelationsInTree(app, collection, rec, treeId)
+      app.save(rec)
+    }
   } else {
     app.delete(rec)
   }
@@ -173,6 +192,12 @@ function explain(err) {
 
 /** Apply a stored request inside the caller's transaction and mark it approved. */
 function applyRequest(app, req, reviewer) {
+  // Save the request first so SQLite acquires the single-writer transaction lock before we touch
+  // $app.store() (which is shared across requests). If any change throws, the transaction rolls back.
+  req.set("status", "approved")
+  req.set("reviewed_by", reviewer.id)
+  req.set("reviewed_at", new DateTime())
+  app.save(req)
   const store = $app.store()
   store.set("sft_request", req.id)
   store.set("sft_actor", reviewer.id)
@@ -185,10 +210,6 @@ function applyRequest(app, req, reviewer) {
     store.remove("sft_request")
     store.remove("sft_actor")
   }
-  req.set("status", "approved")
-  req.set("reviewed_by", reviewer.id)
-  req.set("reviewed_at", new DateTime())
-  app.save(req)
 }
 
 /** Delete the pending uploads a request referred to (when it's declined or withdrawn). */
@@ -235,6 +256,11 @@ function trashMediaFile(app, rec) {
 
 /** Undo an approved request: put every row it touched back the way it was (cascades included). */
 function revertRequest(app, req, admin) {
+  // Acquire SQLite's write lock before setting $app.store() (rolled back if undo fails).
+  req.set("status", "reverted")
+  req.set("reviewed_by", admin.id)
+  req.set("reviewed_at", new DateTime())
+  app.save(req)
   const store = $app.store()
   store.set("sft_actor", admin.id) // undo itself is logged, without a request
   try {
@@ -301,10 +327,6 @@ function revertRequest(app, req, admin) {
   } finally {
     store.remove("sft_actor")
   }
-  req.set("status", "reverted")
-  req.set("reviewed_by", admin.id)
-  req.set("reviewed_at", new DateTime())
-  app.save(req)
 }
 
 module.exports = {

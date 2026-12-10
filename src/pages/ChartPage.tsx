@@ -14,7 +14,7 @@ import IntroPane from '../components/IntroPane'
 export default function ChartPage() {
   const { treeId = '', personId } = useParams()
   const nav = useNavigate()
-  const { data } = useTreeData(treeId)
+  const { data, error } = useTreeData(treeId)
   const { data: tree } = useTree(treeId)
   const graph = useMemo(() => (data ? buildGraph(data) : null), [data])
   const canvas = useRef<TreeCanvasHandle | null>(null)
@@ -39,6 +39,7 @@ export default function ChartPage() {
 
   const select = (id: string | null) => nav(id ? `/trees/${treeId}/chart/${id}` : `/trees/${treeId}/chart`, { replace: true })
 
+  if (error) return <p className="p-6 text-danger">Couldn’t load the map: {error.message}</p>
   if (!data || !graph) return <p className="p-6 text-ink-mute">Loading…</p>
   if (data.people.length === 0)
     return (

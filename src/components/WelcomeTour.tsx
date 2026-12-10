@@ -148,15 +148,23 @@ export default function WelcomeTour({ data, meId, role, onClose, onStart, onOpen
     return () => document.removeEventListener('visibilitychange', run)
   }, [sound, paused])
 
-  const jump = (ch: number) => { const to = starts[beats.findIndex((b) => b.chapter === ch)]; setT(to); cue(to); setPaused(false) }
+  const activeChapters = useMemo(() => CHAPTERS.map((c, i) => ({ ...c, id: i })).filter((c) => beats.some((b) => b.chapter === c.id)), [beats])
+  const jump = (ch: number) => { const idx = beats.findIndex((b) => b.chapter === ch); if (idx < 0) return; const to = starts[idx]; setT(to); cue(to); setPaused(false) }
   const replay = () => { setT(0); cue(0); setPaused(false); playBtn.current?.focus() }
   useEffect(() => { playBtn.current?.focus() }, [])
   useEffect(() => { if (done) endBtn.current?.focus() }, [done])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
-      else if (e.key === 'ArrowRight' && chapter < CHAPTERS.length - 1) jump(chapter + 1)
-      else if (e.key === 'ArrowLeft') jump(Math.max(chapter - (t - starts[beats.findIndex((b) => b.chapter === chapter)] < 1500 ? 1 : 0), 0))
+      else if (e.key === 'ArrowRight') {
+        const pos = activeChapters.findIndex((c) => c.id === chapter)
+        if (pos >= 0 && pos < activeChapters.length - 1) jump(activeChapters[pos + 1].id)
+      } else if (e.key === 'ArrowLeft') {
+        const pos = activeChapters.findIndex((c) => c.id === chapter)
+        const curStart = starts[beats.findIndex((b) => b.chapter === chapter)] ?? 0
+        const targetPos = Math.max(0, pos - (t - curStart < 1500 ? 1 : 0))
+        if (activeChapters[targetPos]) jump(activeChapters[targetPos].id)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -207,12 +215,13 @@ export default function WelcomeTour({ data, meId, role, onClose, onStart, onOpen
             {done ? <RotateCcw size={19} /> : paused ? <Play size={19} /> : <Pause size={19} />}
           </button>
           <div className="flex flex-1 gap-1 sm:gap-1.5">
-            {CHAPTERS.map((c, i) => {
-              const from = starts[beats.findIndex((b) => b.chapter === i)]
-              const len = beats.filter((b) => b.chapter === i).reduce((a, b) => a + b.ms, 0)
-              const fill = Math.max(0, Math.min(1, (t - from) / len))
+            {activeChapters.map((c, idx) => {
+              const firstBeat = beats.findIndex((b) => b.chapter === c.id)
+              const from = starts[firstBeat]
+              const len = beats.filter((b) => b.chapter === c.id).reduce((a, b) => a + b.ms, 0)
+              const fill = len > 0 ? Math.max(0, Math.min(1, (t - from) / len)) : 0
               return (
-                <button key={i} className="group flex h-10 flex-1 items-center" title={c.title} aria-label={`Part ${i + 1}: ${c.title}`} aria-current={i === chapter ? 'step' : undefined} onClick={() => jump(i)}>
+                <button key={c.id} className="group flex h-10 flex-1 items-center" title={c.title} aria-label={`Part ${idx + 1}: ${c.title}`} aria-current={c.id === chapter ? 'step' : undefined} onClick={() => jump(c.id)}>
                   <span className="h-1.5 w-full overflow-hidden rounded-full bg-line group-hover:bg-field">
                     <span className="block h-full rounded-full bg-moss" style={{ width: `${fill * 100}%` }} />
                   </span>

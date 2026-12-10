@@ -10,10 +10,11 @@ import TreeSettingsForm from '../components/TreeSettingsForm'
 /** The tree's introduction: for the Sim family, Bernard's preface to the family book, reproduced as he wrote it. */
 export default function AboutPage() {
   const { treeId = '' } = useParams()
-  const { data: tree } = useTree(treeId)
+  const { data: tree, error } = useTree(treeId)
   const canEdit = useIsAdmin()
   const [editing, setEditing] = useState(false)
 
+  if (error) return <p className="p-6 text-danger">Couldn’t load this page: {error.message}</p>
   if (!tree) return <p className="p-6 text-ink-mute">Loading…</p>
   if (editing)
     return (

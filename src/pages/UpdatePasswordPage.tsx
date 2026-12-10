@@ -29,8 +29,8 @@ export default function UpdatePasswordPage({ token, onDone }: { token: string; o
       pb.authStore.clear() // a new password signs every device out
       onDone('Your password has been changed. Sign in with the new one.')
     } catch (err) {
-      const status = (err as { status?: number })?.status
-      if (status === 400 || /token/i.test(errorMessage(err))) setDead(true)
+      const data = (err as { response?: { data?: Record<string, unknown> } })?.response?.data
+      if (data?.token || /token/i.test(errorMessage(err))) setDead(true)
       else fail(err)
     } finally {
       setBusy(false)
@@ -57,7 +57,7 @@ export default function UpdatePasswordPage({ token, onDone }: { token: string; o
       {!dead ? (
         <form onSubmit={save} className="card w-full max-w-sm space-y-4">
           <div>{brand}<h1 className="text-2xl">Choose a new password</h1></div>
-          <label className="block"><span className="label">New password</span><input className="input" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></label>
+          <label className="block"><span className="label">New password</span><input className="input" type="password" required minLength={8} maxLength={71} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></label>
           {msg && <p role="alert" className="text-[15px] text-danger">{msg}</p>}
           <button className="btn-primary w-full justify-center" disabled={busy}>Save password</button>
           {cancel}

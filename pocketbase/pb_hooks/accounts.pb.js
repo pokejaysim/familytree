@@ -38,8 +38,9 @@ onRecordCreateRequest((e) => {
     // Names go into the subject line, so no line breaks or control characters.
     const name = (e.record.getString("name") || "Someone").replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, 100) || "Someone"
     const note = e.record.getString("note")
-    let how = ""
-    try { if (e.requestInfo().context === "oauth2") how = " with Google" } catch (_) { /* just leave it out */ }
+    let isOAuth = false
+    try { isOAuth = e.requestInfo().context === "oauth2" } catch (_) { /* just leave it out */ }
+    const how = isOAuth ? " with Google (Google verified this email)" : " with an email and password (email not verified — check it's really them before approving)"
     $app.newMailClient().send(new MailerMessage({
       from: { address: meta.senderAddress, name: meta.senderName },
       to: admins.map((a) => ({ address: a.email(), name: a.getString("name") })),
@@ -103,6 +104,37 @@ onRecordAuthRequest((e) => {
   }
 }, "users")
 
+// Self-serve email changes and email-verification resends aren't used by the site; block them so a
+// throwaway pending account can't use them to email arbitrary addresses through our mail server.
+onRecordRequestEmailChangeRequest((e) => {
+  if (!e.hasSuperuserAuth()) throw new ForbiddenError("To change your email address, send us a message from the Help page.")
+  e.next()
+}, "users")
+
+onRecordRequestVerificationRequest((e) => {
+  if (!e.hasSuperuserAuth()) throw new ForbiddenError("Email confirmation is no longer needed. You can sign in straight away.")
+  e.next()
+}, "users")
+
+// Admin's "Send password reset link" button (exempt from the public password-reset rate limit).
+routerAdd("POST", "/api/sft/send-reset", (e) => {
+  const lib = require(`${__hooks}/sft_lib.js`)
+  if (!lib.isAdmin(e.auth)) throw new ForbiddenError("Only admins can send password reset links for other members.")
+  const email = String((e.requestInfo().body || {}).email || "").trim()
+  if (!email) lib.fail("Give an email address.")
+  let user = null
+  try { user = $app.findAuthRecordByEmail("users", email) } catch (_) { /* handled below */ }
+  if (!user) throw new NotFoundError("No account uses that email address.")
+  try {
+    $mails.sendRecordPasswordReset($app, user)
+  } catch (err) {
+    console.log("sft: couldn't send a password reset email", String(err))
+    $app.logger().warn("sft: couldn't send a password reset email", "error", String(err))
+    throw new ApiError(502, "Couldn't send the password reset email right now.", {})
+  }
+  return e.json(200, { ok: true })
+}, $apis.requireAuth("users"))
+
 // The signed-in member has seen the welcome video. Only ever marks your own account, and only once.
 routerAdd("POST", "/api/sft/welcomed", (e) => {
   $app.db().newQuery("UPDATE users SET welcomed_at = {:t} WHERE id = {:id} AND (welcomed_at = '' OR welcomed_at IS NULL)")
@@ -113,9 +145,9 @@ routerAdd("POST", "/api/sft/welcomed", (e) => {
 routerAdd("POST", "/api/sft/contact", (e) => {
   const body = e.requestInfo().body || {}
   const name = String(body.name || "").replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, 100) // goes into the subject line
-  const email = String(body.email || "").trim().slice(0, 200)
+  const email = String(body.email || "").replace(/[\x00-\x1f\x7f,<>"]/g, "").trim().slice(0, 200)
   const message = String(body.message || "").trim()
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestError("Please give an email address so we can reply.")
+  if (!/^[^\s@,<>"]+@[^\s@,<>"]+\.[^\s@,<>"]+$/.test(email)) throw new BadRequestError("Please give an email address so we can reply.")
   if (message.length < 5) throw new BadRequestError("Please write a message.")
   if (message.length > 5000) throw new BadRequestError("That message is too long. Please keep it under 5,000 characters.")
   if (body.website) return e.json(200, { ok: true }) // a robot filled in the hidden field: pretend it worked

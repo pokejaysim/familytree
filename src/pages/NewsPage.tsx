@@ -216,7 +216,7 @@ function AdminBar({ post, onEdit }: { post: NewsPost; onEdit: () => void }) {
       </span>
       <button className="btn-ghost" disabled={sending || recipients === 0} onClick={email}><Mail size={15} /> {post.emailed_count ? 'Email anyone new' : 'Email it to everyone'}</button>
       <button className="btn-ghost" disabled={sending} onClick={onEdit}><PenLine size={15} /> Edit</button>
-      <button className="btn-ghost" disabled={sending || remove.isPending} onClick={() => { if (confirm(`Delete “${post.title}”? It disappears from the News page. Emails already sent can’t be taken back.`)) remove.mutate(post.id, { onSuccess: () => toast('saved', 'Post deleted') }) }}><Trash2 size={15} /> Delete</button>
+      <button className="btn-ghost" disabled={sending || remove.isPending} onClick={() => { if (confirm(`Delete “${post.title}”? It disappears from the News page. Emails already sent can’t be taken back.`)) remove.mutate(post.id, { onSuccess: () => toast('saved', 'Post deleted'), onError: (err) => toast('error', 'Couldn’t delete the post', errorMessage(err)) }) }}><Trash2 size={15} /> Delete</button>
     </div>
   )
 }

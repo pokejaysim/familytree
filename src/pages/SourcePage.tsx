@@ -10,11 +10,13 @@ import { useCanEdit, useIsAdmin, useSaveLabel } from '../lib/profile'
 import { fullName } from '../lib/dates'
 import Modal from '../components/Modal'
 import SourceForm from '../components/SourceForm'
+import { errorMessage } from '../lib/pb'
+import { toast } from '../lib/toast'
 
 export default function SourcePage() {
   const { treeId = '', sourceId = '' } = useParams()
   const nav = useNavigate()
-  const { data: s } = useSource(sourceId)
+  const { data: s, error } = useSource(sourceId)
   const { data: cites } = useSourceCitations(sourceId)
   const submit = useSubmit(treeId)
   const isAdmin = useIsAdmin()
@@ -25,12 +27,15 @@ export default function SourcePage() {
   const { data: pages } = useSourceMedia(sourceId)
   const fileRef = useRef<HTMLInputElement>(null)
   const [viewing, setViewing] = useState<number | null>(null)
+  if (error) return <p className="p-6 text-danger">Couldn’t load this source: {error.message}</p>
   if (!s) return <p className="p-6 text-ink-mute">Loading…</p>
   const addPage = async (file: File) => {
     setUploading((n) => n + 1)
     try {
       const path = await uploadToTree(treeId, file)
       await submit.mutateAsync({ summary: `Add a scanned page to "${s.title}"`, changes: [{ table: 'media', op: 'insert', data: { id: newId(), source_id: sourceId, storage_path: path, mime_type: file.type, caption: file.name.replace(/\.[^.]+$/, '') } }] })
+    } catch (err) {
+      toast('error', `Could not upload ${file.name}`, errorMessage(err))
     } finally { setUploading((n) => n - 1) }
   }
   return (
@@ -47,7 +52,7 @@ export default function SourcePage() {
         </div>
         {canEdit && <div className="flex gap-1">
           <button className="btn-ghost" onClick={() => setEditing(true)}><Pencil size={14} /> {isAdmin ? 'Edit' : 'Suggest an edit'}</button>
-          <button className="btn-danger" onClick={async () => { if (confirm(isAdmin ? 'Delete this source and all its citations? You can undo this from the Admin page.' : 'Suggest deleting this source? It will be reviewed first.')) { const r = await submit.mutateAsync({ summary: `Delete the source "${s.title}"`, changes: [{ table: 'sources', op: 'delete', key: { id: s.id } }] }); if (r.status === 'approved') nav(`/trees/${treeId}/sources`) } }}><Trash2 size={14} /></button>
+          <button className="btn-danger" onClick={async () => { if (confirm(isAdmin ? 'Delete this source and all its citations? You can undo this from the Admin page.' : 'Suggest deleting this source? It will be reviewed first.')) { try { const r = await submit.mutateAsync({ summary: `Delete the source "${s.title}"`, changes: [{ table: 'sources', op: 'delete', key: { id: s.id } }] }); if (r.status === 'approved') nav(`/trees/${treeId}/sources`) } catch { /* toast shown by useSubmit */ } } }}><Trash2 size={14} /></button>
         </div>}
       </div>
       {s.notes && <p className="card whitespace-pre-wrap text-sm">{s.notes}</p>}
@@ -81,7 +86,7 @@ export default function SourcePage() {
       </section>
       {editing && (
         <Modal title="Edit source" onClose={() => setEditing(false)}>
-          <SourceForm initial={s} submitting={submit.isPending} submitLabel={saveLabel} onCancel={() => setEditing(false)} onSubmit={async (input) => { await submit.mutateAsync({ summary: `Edit the source "${s.title}"`, changes: [{ table: 'sources', op: 'update', key: { id: s.id }, data: input }] }); setEditing(false) }} />
+          <SourceForm initial={s} submitting={submit.isPending} submitLabel={saveLabel} onCancel={() => setEditing(false)} onSubmit={async (input) => { try { await submit.mutateAsync({ summary: `Edit the source "${s.title}"`, changes: [{ table: 'sources', op: 'update', key: { id: s.id }, data: input }] }); setEditing(false) } catch { /* toast shown by useSubmit */ } }} />
         </Modal>
       )}
     </div>

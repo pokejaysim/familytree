@@ -50,12 +50,16 @@ export function RequestCard({ r, author }: { r: ChangeRequest; author: string })
 }
 
 const LABELS: Record<string, string> = {
-  given_names: 'Given names', surname: 'Surname', maiden_name: 'Maiden name', nickname: 'Nickname', sex: 'Sex', birth_date: 'Born', birth_place: 'Birthplace',
-  death_date: 'Died', death_place: 'Place of death', is_living: 'Living', bio: 'Biography', photo_path: 'Profile photo', type: 'Type', date_text: 'Date', place: 'Place',
+  given_names: 'Given names', surname: 'Surname', maiden_name: 'Maiden name', nickname: 'Nickname', sex: 'Sex', birth_date: 'Born', birth_date_sort: 'Birth sort date', birth_place: 'Birthplace',
+  death_date: 'Died', death_date_sort: 'Death sort date', death_place: 'Place of death', is_living: 'Living', bio: 'Biography', photo_path: 'Profile photo', type: 'Type', date_text: 'Date', date_sort: 'Sort date', place: 'Place',
   description: 'Description', page: 'Page', quote: 'Quote', confidence: 'Confidence', title: 'Title', author: 'Author', publication: 'Publication', repository: 'Repository',
-  url: 'Link', notes: 'Notes', caption: 'Caption', start_date: 'Married', start_place: 'Where', union_type: 'Kind of union', relation: 'Relation',
+  url: 'Link', notes: 'Notes', caption: 'Caption', start_date: 'Married', start_date_sort: 'Marriage sort date', start_place: 'Where', end_date: 'Ended', end_date_sort: 'End sort date', union_type: 'Kind of union', relation: 'Relation',
+  person_id: 'Person', family_id: 'Family', source_id: 'Source', event_id: 'Event', partner1_id: 'Partner 1', partner2_id: 'Partner 2',
 }
 const HIDDEN = new Set(['id', 'tree_id', 'created_at', 'updated_at', 'birth_date_sort', 'death_date_sort', 'date_sort', 'start_date_sort', 'end_date_sort', 'person_id', 'family_id', 'source_id', 'event_id', 'storage_path', 'mime_type', 'partner1_id', 'partner2_id'])
+const UPDATE_HIDDEN = new Set(['id', 'tree_id', 'created_at', 'updated_at', 'storage_path', 'mime_type'])
+const SORT_PAIR: Record<string, string> = { birth_date_sort: 'birth_date', death_date_sort: 'death_date', date_sort: 'date_text', start_date_sort: 'start_date', end_date_sort: 'end_date' }
+const PERSON_REF = new Set(['person_id', 'partner1_id', 'partner2_id'])
 const SEX: Record<string, string> = { M: 'Male', F: 'Female', X: 'Other', U: 'Unknown' }
 const ORDER = ['given_names', 'surname', 'maiden_name', 'nickname', 'sex', 'birth_date', 'birth_place', 'is_living', 'death_date', 'death_place', 'bio', 'type', 'date_text', 'place', 'description', 'title', 'author', 'publication', 'repository', 'url', 'page', 'quote', 'confidence', 'caption', 'notes']
 const rank = (k: string) => { const i = ORDER.indexOf(k); return i < 0 ? 99 : i }
@@ -75,14 +79,24 @@ function ChangeLine({ c, nameOf, familyOf }: { c: Change; nameOf: (id: unknown) 
         : `Remove ${familyOf(c.key?.id)}`
       break
     }
-    case 'family_children': { const k = c.op === 'insert' ? d : c.key ?? {}; { const fam = familyOf(k.family_id); head = `${c.op === 'insert' ? 'Add' : 'Remove'} ${nameOf(k.person_id)} as a child ${fam.startsWith('the family') || fam === 'a new family' ? `in ${fam}` : `of ${fam}`}` }; break }
-    case 'events': head = c.op === 'insert' ? `New life event for ${nameOf(d.person_id)}` : c.op === 'delete' ? `Remove the ${show(b.type)} event (${show(b.date_text)}) from ${nameOf(b.person_id)}` : 'Change a life event'; break
-    case 'citations': head = c.op === 'insert' ? `New citation for ${nameOf(d.person_id)}` : `Remove a citation from ${nameOf(b.person_id)}`; break
+    case 'family_children': { const k = c.op === 'insert' ? d : c.key ?? {}; { const fam = familyOf(k.family_id); head = `${c.op === 'insert' ? 'Add' : c.op === 'update' ? 'Change' : 'Remove'} ${nameOf(k.person_id)} as a child ${fam.startsWith('the family') || fam === 'a new family' ? `in ${fam}` : `of ${fam}`}` }; break }
+    case 'events': head = c.op === 'insert' ? `New life event for ${nameOf(d.person_id)}` : c.op === 'delete' ? `Remove the ${show(b.type)} event (${show(b.date_text)}) from ${nameOf(b.person_id)}` : `Change a life event for ${nameOf(b.person_id)}`; break
+    case 'citations': head = c.op === 'insert' ? `New citation for ${nameOf(d.person_id)}` : c.op === 'update' ? `Change a citation for ${nameOf(b.person_id)}` : `Remove a citation from ${nameOf(b.person_id)}`; break
     case 'sources': head = c.op === 'insert' ? `New source: ${show(d.title)}` : c.op === 'update' ? `Change the source "${show(b.title)}"` : `Delete the source "${show(b.title)}" and its citations`; break
-    case 'media': head = c.op === 'insert' ? 'New photo or file' : `Remove ${show(b.caption)}`; break
+    case 'media': head = c.op === 'insert' ? 'New photo or file' : c.op === 'update' ? `Change ${show(b.caption)}` : `Remove ${show(b.caption)}`; break
     default: head = `${c.op} ${c.table}`
   }
-  const rows = (c.op === 'update' ? Object.entries(d).filter(([k]) => !HIDDEN.has(k) || k === 'photo_path') : c.op === 'insert' && c.table !== 'family_children' ? fields(d) : []).sort(([a], [b]) => rank(a) - rank(b))
+  const showField = (v: unknown, k: string) => {
+    if (v === null || v === undefined || v === '') return '—'
+    if (PERSON_REF.has(k)) return nameOf(v)
+    if (k === 'family_id') return familyOf(v)
+    return show(v, k)
+  }
+  // On updates, show every changed field (including relation/partner changes and standalone sort-date edits)
+  // so a crafted request can't hide what it modifies behind the summary.
+  const rows = (c.op === 'update'
+    ? Object.entries(d).filter(([k]) => !UPDATE_HIDDEN.has(k) && !(k in SORT_PAIR && SORT_PAIR[k] in d))
+    : c.op === 'insert' && c.table !== 'family_children' ? fields(d) : []).sort(([a], [b]) => rank(a) - rank(b))
   const photo = c.table === 'media' ? String((c.op === 'insert' ? d.storage_path : b.storage_path) ?? '') : c.table === 'people' && c.op === 'update' && d.photo_path ? String(d.photo_path) : ''
   return (
     <li>
@@ -93,7 +107,7 @@ function ChangeLine({ c, nameOf, familyOf }: { c: Change; nameOf: (id: unknown) 
           {rows.filter(([k]) => k !== 'photo_path').map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="text-ink-mute">{LABELS[k] ?? k}</dt>
-              <dd className="whitespace-pre-wrap">{c.op === 'update' ? <><span className="text-ink-mute line-through decoration-ink-mute/50">{show(b[k], k)}</span> → <span className="text-moss">{show(v, k)}</span></> : show(v, k)}</dd>
+              <dd className="whitespace-pre-wrap">{c.op === 'update' ? <><span className="text-ink-mute line-through decoration-ink-mute/50">{showField(b[k], k)}</span> → <span className="text-moss">{showField(v, k)}</span></> : showField(v, k)}</dd>
             </div>
           ))}
         </dl>
@@ -150,7 +164,7 @@ export function HistoryRow({ r, author, reviewer }: { r: ChangeRequest; author: 
       <span className={`self-start rounded-full px-2.5 py-0.5 text-[13px] sm:self-center ${s.cls}`}>{s.label}</span>
       {r.status === 'approved' && (
         <button className="btn-ghost self-start sm:self-center" disabled={busy || revert.isPending} title="Put everything this change touched back the way it was"
-          onClick={async () => { if (!confirm(`Undo “${r.summary}”? Everything it changed goes back to how it was before.`)) return; setBusy(true); try { await revert.mutateAsync(r.id) } finally { setBusy(false) } }}>
+          onClick={async () => { if (!confirm(`Undo “${r.summary}”? Everything it changed goes back to how it was before.`)) return; setBusy(true); try { await revert.mutateAsync(r.id) } catch { /* toast shown by hook */ } finally { setBusy(false) } }}>
           <RotateCcw size={14} /> Undo
         </button>
       )}

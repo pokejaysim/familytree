@@ -26,7 +26,7 @@ import type { Person } from '../lib/types'
 export default function AdminPage() {
   const isAdmin = useIsAdmin()
   const { session } = useAuth()
-  const { data: members = [], isLoading, error } = useMembers()
+  const { data: members = [], isLoading, error } = useMembers(isAdmin)
   const { data: queue = [], isLoading: loadingQueue } = useReviewQueue(isAdmin)
   const { data: history = [] } = useRecentHistory(isAdmin)
   const { data: trees } = useTrees()
@@ -252,6 +252,11 @@ function JoinCard({ m }: { m: Profile }) {
       <div>
         <p className="text-[17px] text-ink [overflow-wrap:anywhere]">{m.name || m.email}</p>
         <p className="text-[15px] text-ink-mute [overflow-wrap:anywhere]">{m.email} · signed up {day(m.created_at)}</p>
+        <p className={`mt-1 text-[14px] ${m.verified ? 'text-moss' : 'text-brass'}`}>
+          {m.verified
+            ? 'Email verified (signed in with Google or confirmed).'
+            : 'Email not verified — anyone can type any email address here, so double-check with this relative directly before approving.'}
+        </p>
       </div>
       {review.error && <p className="text-[15px] text-danger">{review.error.message}</p>}
       <div className="flex flex-wrap gap-2">

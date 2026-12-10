@@ -19,7 +19,7 @@ import SupportLine from '../components/SupportLine'
 export default function PeoplePage() {
   const { treeId = '' } = useParams()
   const nav = useNavigate()
-  const { data, isLoading } = useTreeData(treeId)
+  const { data, isLoading, error } = useTreeData(treeId)
   const graph = useMemo(() => (data ? buildGraph(data) : null), [data])
   const create = useSubmit(treeId)
   const saveLabel = useSaveLabel()
@@ -48,6 +48,7 @@ export default function PeoplePage() {
         {canEdit && <button className="btn-primary shrink-0" onClick={() => setAdding(true)}><Plus size={16} /> <span className="hidden sm:inline">Add person</span><span className="sm:hidden">Add</span></button>}
       </div>
       {isLoading && <p className="text-ink-mute">Loading…</p>}
+      {error && <p className="text-danger">Couldn’t load the family list: {error.message}</p>}
       {data && data.people.length === 0 && <EmptyState art="first-branch" title="No one in the tree yet." text={canEdit ? 'Add your first relative, then add their parents, partners and children from their profile.' : 'Nobody has been added yet.'} action={canEdit ? { label: 'Add your first relative', onClick: () => setAdding(true) } : undefined} />}
 
       {graph && matches && (

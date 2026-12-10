@@ -14,12 +14,13 @@ export const useTrees = () =>
   useQuery({ queryKey: ['trees'], queryFn: () => all<Tree>('trees', { sort: 'created_at' }) })
 
 export const useTree = (treeId: string) =>
-  useQuery({ queryKey: ['tree', treeId], queryFn: () => one<Tree>('trees', treeId) })
+  useQuery({ queryKey: ['tree', treeId], enabled: !!treeId, queryFn: () => one<Tree>('trees', treeId) })
 
 export const useMyRole = (treeId: string) => {
   const { session } = useAuth()
   return useQuery({
     queryKey: ['role', treeId],
+    enabled: !!treeId && !!session?.user.id,
     queryFn: async () => {
       const row = await call(pb.collection('tree_members').getFirstListItem(pbFilter('tree = {:t} && user = {:u}', { t: treeId, u: session?.user.id ?? '' })))
       return row.role as TreeRole
@@ -55,6 +56,7 @@ export interface TreeData {
 export const useTreeData = (treeId: string) =>
   useQuery({
     queryKey: ['treeData', treeId],
+    enabled: !!treeId,
     queryFn: async (): Promise<TreeData> => {
       const inTree = pbFilter('tree = {:t}', { t: treeId })
       const [people, families, children] = await Promise.all([
@@ -68,7 +70,7 @@ export const useTreeData = (treeId: string) =>
 
 // People --------------------------------------------------------------------
 export const usePerson = (personId: string) =>
-  useQuery({ queryKey: ['person', personId], queryFn: () => one<Person>('people', personId, { expand: 'photo' }) })
+  useQuery({ queryKey: ['person', personId], enabled: !!personId, queryFn: () => one<Person>('people', personId, { expand: 'photo' }) })
 
 export type PersonInput = Partial<Omit<Person, 'id' | 'tree_id' | 'created_at' | 'updated_at'>>
 
@@ -76,6 +78,7 @@ export type PersonInput = Partial<Omit<Person, 'id' | 'tree_id' | 'created_at' |
 export const usePersonEvents = (personId: string) =>
   useQuery({
     queryKey: ['events', personId],
+    enabled: !!personId,
     queryFn: async () => {
       const events = await all<Event>('events', { filter: pbFilter('person = {:p}', { p: personId }) })
       // By date, undated ones last (as Supabase's "nulls last" did).
@@ -85,16 +88,17 @@ export const usePersonEvents = (personId: string) =>
 
 // Sources & citations -------------------------------------------------------
 export const useSources = (treeId: string) =>
-  useQuery({ queryKey: ['sources', treeId], queryFn: () => all<Source>('sources', { filter: pbFilter('tree = {:t}', { t: treeId }), sort: 'title' }) })
+  useQuery({ queryKey: ['sources', treeId], enabled: !!treeId, queryFn: () => all<Source>('sources', { filter: pbFilter('tree = {:t}', { t: treeId }), sort: 'title' }) })
 
 export const useSource = (sourceId: string) =>
-  useQuery({ queryKey: ['source', sourceId], queryFn: () => one<Source>('sources', sourceId) })
+  useQuery({ queryKey: ['source', sourceId], enabled: !!sourceId, queryFn: () => one<Source>('sources', sourceId) })
 
 export type CitationWithSource = Citation & { source: Source }
 
 export const usePersonCitations = (personId: string) =>
   useQuery({
     queryKey: ['citations', 'person', personId],
+    enabled: !!personId,
     queryFn: async () => {
       const rows = await call(pb.collection('citations').getFullList({ filter: pbFilter('person = {:p}', { p: personId }), sort: 'created_at', expand: 'source' }))
       return rows.map((r) => ({ ...toApp<Citation>('citations', r as Row), source: toApp<Source>('sources', (r.expand?.source ?? {}) as Row) }))
@@ -104,6 +108,7 @@ export const usePersonCitations = (personId: string) =>
 export const useSourceCitations = (sourceId: string) =>
   useQuery({
     queryKey: ['citations', 'source', sourceId],
+    enabled: !!sourceId,
     queryFn: async () => {
       const rows = await call(pb.collection('citations').getFullList({ filter: pbFilter('source = {:s}', { s: sourceId }), sort: 'created_at', expand: 'person.photo' }))
       return rows.map((r) => ({ ...toApp<Citation>('citations', r as Row), person: r.expand?.person ? toApp<Person>('people', r.expand.person as Row) : null }))
@@ -112,10 +117,10 @@ export const useSourceCitations = (sourceId: string) =>
 
 // Media / files -------------------------------------------------------------
 export const usePersonMedia = (personId: string) =>
-  useQuery({ queryKey: ['media', personId], queryFn: () => all<Media>('media', { filter: pbFilter('person = {:p}', { p: personId }), sort: 'created_at' }) })
+  useQuery({ queryKey: ['media', personId], enabled: !!personId, queryFn: () => all<Media>('media', { filter: pbFilter('person = {:p}', { p: personId }), sort: 'created_at' }) })
 
 export const useSourceMedia = (sourceId: string) =>
-  useQuery({ queryKey: ['media', 'source', sourceId], queryFn: () => all<Media>('media', { filter: pbFilter('source = {:s}', { s: sourceId }), sort: 'caption,created_at' }) })
+  useQuery({ queryKey: ['media', 'source', sourceId], enabled: !!sourceId, queryFn: () => all<Media>('media', { filter: pbFilter('source = {:s}', { s: sourceId }), sort: 'caption,created_at' }) })
 
 /**
  * Put a file in the waiting area and return its reference. A media "insert" change with that
@@ -138,6 +143,8 @@ const useFileToken = () => {
     enabled: !!session,
     staleTime: 50 * 60 * 1000,
     refetchInterval: 50 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     queryFn: () => call(pb.files.getToken()),
   })
 }
@@ -157,5 +164,6 @@ export function useSignedUrl(ref: string | null | undefined, thumb?: Thumb) {
 export const useMembers = (treeId: string) =>
   useQuery({
     queryKey: ['members', treeId],
+    enabled: !!treeId,
     queryFn: async () => (await call(pb.collection('tree_members').getFullList({ filter: pbFilter('tree = {:t}', { t: treeId }) }))).map((r) => ({ user_id: r.user as string, role: r.role as TreeRole })),
   })

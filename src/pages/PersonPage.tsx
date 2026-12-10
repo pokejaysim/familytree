@@ -15,13 +15,15 @@ import Lightbox from '../components/Lightbox'
 import { useAuth } from '../lib/auth'
 import { useCanEdit, useIsAdmin, useMeId, useProfile, useSaveLabel } from '../lib/profile'
 import { relationTo } from '../lib/kin'
+import { errorMessage } from '../lib/pb'
+import { toast } from '../lib/toast'
 
 type RelAction = { kind: 'parent' } | { kind: 'partner' } | { kind: 'child'; family: Family } | { kind: 'sibling' }
 
 export default function PersonPage() {
   const { treeId = '', personId = '' } = useParams()
   const nav = useNavigate()
-  const { data } = useTreeData(treeId)
+  const { data, error } = useTreeData(treeId)
   const graph = useMemo(() => (data ? buildGraph(data) : null), [data])
   const person = graph?.people.get(personId)
   const submit = useSubmit(treeId)
@@ -34,9 +36,11 @@ export default function PersonPage() {
   const { data: cites } = usePersonCitations(personId)
   const [viewing, setViewing] = useState<number | null>(null)
   const [openCite, setOpenCite] = useState(0)
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const meId = useMeId()
 
+  if (error) return <p className="p-6 text-danger">Couldn’t load this page: {error.message}</p>
   if (!data || !graph) return <p className="p-6 text-ink-mute">Loading…</p>
   if (!person) return <p className="p-6 text-ink-mute">Person not found.</p>
 
@@ -70,11 +74,18 @@ export default function PersonPage() {
     await send(`${isNew ? 'Add' : 'Link'} ${fullName(other)} as ${word} of ${name}`, changes)
   }
   const onPhoto = async (file: File) => {
-    const path = await uploadToTree(treeId, file)
-    await send(`New profile photo for ${name}`, [
-      { table: 'media', op: 'insert', data: { id: newId(), person_id: personId, storage_path: path, mime_type: file.type, caption: `Profile photo of ${name}` } },
-      { table: 'people', op: 'update', key: { id: personId }, data: { photo_path: path } },
-    ])
+    setUploadingPhoto(true)
+    try {
+      const path = await uploadToTree(treeId, file)
+      await send(`New profile photo for ${name}`, [
+        { table: 'media', op: 'insert', data: { id: newId(), person_id: personId, storage_path: path, mime_type: file.type, caption: `Profile photo of ${name}` } },
+        { table: 'people', op: 'update', key: { id: personId }, data: { photo_path: path } },
+      ])
+    } catch (err) {
+      toast('error', 'Could not upload photo', errorMessage(err))
+    } finally {
+      setUploadingPhoto(false)
+    }
   }
 
   const relation = relationTo(graph, meId, person)
@@ -100,7 +111,7 @@ export default function PersonPage() {
       <div className="card flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
         <div className="relative self-start">
           <button type="button" className="block rounded-full" title={person.photo_path ? 'View photo' : undefined} onClick={() => { const i = media.findIndex((m) => m.storage_path === person.photo_path); if (i >= 0) setViewing(i) }}><Avatar person={person} size={144} /></button>
-          {canEdit && <button className="absolute -right-1 -bottom-1 rounded-full border border-line bg-white p-1.5 shadow hover:bg-moss-light" title={person.photo_path ? 'Change photo' : 'Add a photo'} onClick={() => fileRef.current?.click()}><Camera size={14} /></button>}
+          {canEdit && <button className="absolute -right-1 -bottom-1 rounded-full border border-line bg-white p-1.5 shadow hover:bg-moss-light disabled:opacity-50" disabled={uploadingPhoto} title={uploadingPhoto ? 'Uploading…' : person.photo_path ? 'Change photo' : 'Add a photo'} onClick={() => fileRef.current?.click()}><Camera size={14} /></button>}
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPhoto(f) }} />
         </div>
         <div className="flex-1">
@@ -120,8 +131,10 @@ export default function PersonPage() {
           {canEdit && <button className="btn-ghost" onClick={() => setEditing(true)}><Pencil size={14} /> {isAdmin ? 'Edit' : 'Suggest an edit'}</button>}
           {canEdit && <button className="btn-danger" title={isAdmin ? 'Delete person' : 'Suggest removing this person'} onClick={async () => {
             if (!confirm(isAdmin ? `Delete ${name}? You can undo this from the Admin page.` : `Suggest removing ${name} from the tree? We’ll review it first.`)) return
-            const r = await send(`Remove ${name} from the tree`, [{ table: 'people', op: 'delete', key: { id: personId } }])
-            if (r.status === 'approved') nav(`/trees/${treeId}/people`)
+            try {
+              const r = await send(`Remove ${name} from the tree`, [{ table: 'people', op: 'delete', key: { id: personId } }])
+              if (r.status === 'approved') nav(`/trees/${treeId}/people`)
+            } catch { /* toast shown by useSubmit */ }
           }}><Trash2 size={14} /></button>}
         </div>
       </div>
@@ -156,7 +169,7 @@ export default function PersonPage() {
                 </span>
               </div>
               <Group title="Children" people={kids} treeId={treeId} onAdd={canEdit ? () => setRel({ kind: 'child', family: f }) : undefined}
-                onRemove={canEdit ? (p) => { if (confirm(`Remove ${fullName(p)} from this family?`)) send(`Remove ${fullName(p)} as a child of ${name}`, [{ table: 'family_children', op: 'delete', key: { family_id: f.id, person_id: p.id } }]) } : undefined} />
+                onRemove={canEdit ? (p) => { if (confirm(`Remove ${fullName(p)} from this family?`)) void send(`Remove ${fullName(p)} as a child of ${name}`, [{ table: 'family_children', op: 'delete', key: { family_id: f.id, person_id: p.id } }]).catch(() => {}) } : undefined} />
             </div>
           )
         })}
@@ -173,7 +186,14 @@ export default function PersonPage() {
         <Modal title={isAdmin ? 'Edit person' : `Suggest an edit to ${name}`} onClose={() => setEditing(false)}>
           {!isAdmin && <p className="mb-3 text-sm text-ink-mute">Change anything you know is wrong or missing. We check every change before it appears.</p>}
           <PersonForm initial={person} submitting={submit.isPending} submitLabel={saveLabel} onCancel={() => setEditing(false)}
-            onSubmit={async (input) => { await send(`Edit details of ${name}`, [{ table: 'people', op: 'update', key: { id: personId }, data: changedFields(person, input) }]); setEditing(false) }} />
+            onSubmit={async (input) => {
+              const data = changedFields(person, input)
+              if (Object.keys(data).length === 0) { setEditing(false); return }
+              try {
+                await send(`Edit details of ${name}`, [{ table: 'people', op: 'update', key: { id: personId }, data }])
+                setEditing(false)
+              } catch { /* toast shown by useSubmit */ }
+            }} />
         </Modal>
       )}
       {rel && (
@@ -272,7 +292,7 @@ function Group({ title, people, treeId, onAdd, onRemove }: { title: string; peop
               <Avatar person={p} size={24} />
               <Link className="hover:underline" to={`/trees/${treeId}/people/${p.id}`}>{fullName(p)}</Link>
               <span className="text-ink-mute">{lifespan(p)}</span>
-              {onRemove && <button className="text-ink-mute opacity-0 transition-opacity hover:text-danger group-hover:opacity-100 focus-visible:opacity-100" title="Remove from family" onClick={() => onRemove(p)}>×</button>}
+              {onRemove && <button className="text-ink-mute transition-opacity hover:text-danger focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100" title="Remove from family" onClick={() => onRemove(p)}>×</button>}
             </li>
           ))}
         </ul>
@@ -335,7 +355,7 @@ function Timeline({ treeId, person, canEdit, openToken, send }: { treeId: string
           <li key={ev.id} className="group flex items-start gap-3 py-2.5 text-[16px]">
             <span className="w-28 shrink-0 text-ink-mute">{ev.date_text ?? 'Undated'}</span>
             <span className="flex-1"><span className="font-medium capitalize">{ev.type}</span>{ev.place && <span className="block text-ink-soft">{ev.place}</span>}{ev.description && <span className="block text-ink-soft">{ev.description}</span>}</span>
-            {canEdit && <button className="text-ink-mute opacity-0 transition-opacity hover:text-danger group-hover:opacity-100 focus-visible:opacity-100" title="Remove event" onClick={() => { if (confirm('Remove this event?')) send(`Remove a life event (${ev.type}) from ${fullName(person)}`, [{ table: 'events', op: 'delete', key: { id: ev.id } }]) }}><Trash2 size={14} /></button>}
+            {canEdit && <button className="text-ink-mute transition-opacity hover:text-danger focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100" title="Remove event" onClick={() => { if (confirm('Remove this event?')) void send(`Remove a life event (${ev.type}) from ${fullName(person)}`, [{ table: 'events', op: 'delete', key: { id: ev.id } }]).catch(() => {}) }}><Trash2 size={14} /></button>}
           </li>
         ))}
       </ul>
@@ -386,7 +406,7 @@ function Citations({ treeId, person, canEdit, openToken, send }: { treeId: strin
               <Link className="font-medium text-moss hover:underline" to={`/trees/${treeId}/sources/${c.source_id}`}>{c.source.title}</Link>
               {c.page && <span className="text-ink-mute">{c.page}</span>}
               <span className="ml-auto text-[13px] text-ink-mute">{CONFIDENCE_LABELS[c.confidence]}</span>
-              {canEdit && <button className="text-ink-mute opacity-0 transition-opacity hover:text-danger group-hover:opacity-100 focus-visible:opacity-100" title="Remove citation" onClick={() => { if (confirm('Remove this citation?')) send(`Remove a citation from ${fullName(person)}`, [{ table: 'citations', op: 'delete', key: { id: c.id } }]) }}><Trash2 size={14} /></button>}
+              {canEdit && <button className="text-ink-mute transition-opacity hover:text-danger focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100" title="Remove citation" onClick={() => { if (confirm('Remove this citation?')) void send(`Remove a citation from ${fullName(person)}`, [{ table: 'citations', op: 'delete', key: { id: c.id } }]).catch(() => {}) }}><Trash2 size={14} /></button>}
             </div>
             {c.quote && <blockquote className="mt-1 border-l-2 border-line pl-2 italic text-ink/70">{c.quote}</blockquote>}
           </li>
@@ -439,6 +459,8 @@ function Gallery({ treeId, person, canEdit, onOpen, send }: { treeId: string; pe
       await send(`Add ${file.type.startsWith('image/') ? 'a photo' : 'a document'} to ${fullName(person)}’s gallery`, [
         { table: 'media', op: 'insert', data: { id: newId(), person_id: person.id, storage_path: path, mime_type: file.type, caption: caption.trim() || null } },
       ])
+    } catch (err) {
+      toast('error', `Could not upload ${file.name}`, errorMessage(err))
     } finally { setUploading((n) => n - 1) }
   }
   const sendAll = async (e: FormEvent) => {
@@ -456,7 +478,7 @@ function Gallery({ treeId, person, canEdit, onOpen, send }: { treeId: string; pe
       </div>
       {media?.length === 0 && <p className="text-sm text-ink-mute">No photos or scans yet.{canEdit ? ' Upload old photos, certificates or letters. A phone photo of a print is fine.' : ''}</p>}
       <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-2">
-        {media?.map((m, i) => <MediaTile key={m.id} m={m} eager={i < 2} className="w-[44%] shrink-0 snap-start sm:w-auto" onOpen={() => onOpen(i)} onDelete={canEdit ? () => { if (confirm('Remove this file?')) send(`Remove a photo from ${fullName(person)}’s gallery`, [{ table: 'media', op: 'delete', key: { id: m.id } }]) } : undefined} />)}
+        {media?.map((m, i) => <MediaTile key={m.id} m={m} eager={i < 2} className="w-[44%] shrink-0 snap-start sm:w-auto" onOpen={() => onOpen(i)} onDelete={canEdit ? () => { if (confirm('Remove this file?')) void send(`Remove a photo from ${fullName(person)}’s gallery`, [{ table: 'media', op: 'delete', key: { id: m.id } }]).catch(() => {}) } : undefined} />)}
       </div>
       {picked && (
         <Modal title={picked.length === 1 ? `Add to ${name}’s photos` : `Add ${picked.length} files to ${name}’s photos`} onClose={close}>
@@ -493,7 +515,7 @@ export function MediaTile({ m, onDelete, onOpen, eager = false, className = '' }
               <img src={url} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" />
             </button>
           : <a href={url} target="_blank" rel="noreferrer" className="flex h-full items-center justify-center text-[15px] text-moss underline">Open document</a>)}
-        {onDelete && <button className="absolute top-1.5 right-1.5 rounded bg-white/90 p-1.5 text-danger opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100" title="Remove this file" aria-label="Remove this file" onClick={onDelete}><Trash2 size={14} /></button>}
+        {onDelete && <button className="absolute top-1.5 right-1.5 rounded bg-white/90 p-1.5 text-danger transition-opacity focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100" title="Remove this file" aria-label="Remove this file" onClick={onDelete}><Trash2 size={14} /></button>}
       </div>
       {m.caption && <figcaption className="mt-1.5 text-[14px] leading-snug text-ink-soft">{m.caption}</figcaption>}
     </figure>

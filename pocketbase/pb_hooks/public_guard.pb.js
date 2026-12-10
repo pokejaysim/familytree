@@ -17,6 +17,8 @@ routerUse((e) => {
   if (h.get("Cf-Ray") || h.get("Cf-Connecting-Ip")) {
     const path = String(e.request.url.path || "")
     if (/^\/+_(\/|$)/.test(path)) throw new NotFoundError()
+    if (/^\/+api\/+(backups|settings|logs|crons|batch)(\/|$)/i.test(path)) throw new NotFoundError()
+    if (/^\/+api\/+collections\/?$/i.test(path)) throw new NotFoundError()
     const m = path.match(/^\/+api\/+collections\/+([^/]+)/i)
     if (m) {
       let name = ""
