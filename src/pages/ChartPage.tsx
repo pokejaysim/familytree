@@ -11,6 +11,7 @@ import { useCanEdit, useIsAdmin, useMeId } from '../lib/profile'
 import EmptyState from '../components/EmptyState'
 import IntroPane from '../components/IntroPane'
 import { toast } from '../lib/toast'
+import { fullName } from '../lib/dates'
 
 // The 3D tree (and Three.js with it) downloads only when someone opens it.
 const TreeCanvas3D = lazy(() => import('../components/TreeCanvas3D'))
@@ -38,6 +39,11 @@ export default function ChartPage() {
     setView('map')
     toast('error', 'Back to the map', reason === 'webgl' ? 'This device or browser can’t show the 3D tree.' : 'The 3D tree grows from the founding couple, and there isn’t one in this tree yet.')
   }
+  const offTree = (id: string) => {
+    const p = graph?.people.get(id)
+    setView('map')
+    toast('review', p ? `${fullName(p)} is on the map` : 'Shown on the map', 'The 3D tree shows the founders’ line, so this relative appears on the map instead.')
+  }
   const turn = () => { const next: Orient = orient === 'down' ? 'right' : 'down'; setOrient(next); try { localStorage.setItem('sft-orient', next) } catch { /* ignore */ } }
 
   // The foreword opens from the note on the map (and the home page's Getting started card); it no longer pops up by itself.
@@ -47,7 +53,8 @@ export default function ChartPage() {
   const myId = useMeId()
   const meId = myId && graph?.people.has(myId) ? myId : null
 
-  useEffect(() => { if (personId && graph) requestAnimationFrame(() => canvas.current?.zoomTo(personId)) }, [personId, graph])
+  // Also on switching views, so the selected person stays in sight in the view just opened.
+  useEffect(() => { if (personId && graph) requestAnimationFrame(() => canvas.current?.zoomTo(personId)) }, [personId, graph, view])
 
   const select = (id: string | null) => nav(id ? `/trees/${treeId}/chart/${id}` : `/trees/${treeId}/chart`, { replace: true })
 
@@ -70,7 +77,7 @@ export default function ChartPage() {
       <style>{`@keyframes riseIn { from { transform: translateY(12px); opacity: 0 } to { transform: none; opacity: 1 } }`}</style>
       {view === '3d'
         ? <Suspense fallback={<p className="flex h-full items-center justify-center italic text-ink-mute">Growing the tree…</p>}>
-            <TreeCanvas3D graph={graph} selectedId={selected?.id ?? null} meId={meId} onSelect={select} handleRef={canvas} onLayout={setInfo} onFail={fail3d} />
+            <TreeCanvas3D graph={graph} selectedId={selected?.id ?? null} meId={meId} onSelect={select} handleRef={canvas} onLayout={setInfo} onFail={fail3d} onMissing={offTree} />
           </Suspense>
         : <TreeCanvas graph={graph} treeId={treeId} orient={orient} selectedId={selected?.id ?? null} meId={meId} startId={personId ? null : meId} onSelect={select} handleRef={canvas} onLayout={setInfo} />}
 

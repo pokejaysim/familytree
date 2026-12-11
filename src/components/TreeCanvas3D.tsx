@@ -75,7 +75,7 @@ function layout3D(root: Node3) {
   return { nodes, pos, R, gens, people: pos.size }
 }
 
-export default function TreeCanvas3D({ graph, selectedId, meId = null, onSelect, handleRef, onLayout, onFail }: {
+export default function TreeCanvas3D({ graph, selectedId, meId = null, onSelect, handleRef, onLayout, onFail, onMissing }: {
   graph: Graph
   selectedId: string | null
   meId?: string | null
@@ -84,14 +84,17 @@ export default function TreeCanvas3D({ graph, selectedId, meId = null, onSelect,
   onLayout?: (info: LayoutInfo) => void
   /** No WebGL on this device, or no founders to grow a tree from: ChartPage goes back to the map. */
   onFail: (reason: 'webgl' | 'empty') => void
+  /** Someone who isn't on the founders' line (a spouse's parent, say) was asked for: ChartPage shows them on the map instead. */
+  onMissing?: (personId: string) => void
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const sceneApi = useRef<{ mark: (id: string | null) => void } | null>(null)
   const selectRef = useRef(onSelect)
   const failRef = useRef(onFail)
+  const missingRef = useRef(onMissing)
   const layoutRef = useRef(onLayout)
   const selRef = useRef(selectedId)
-  useEffect(() => { selectRef.current = onSelect; failRef.current = onFail; layoutRef.current = onLayout })
+  useEffect(() => { selectRef.current = onSelect; failRef.current = onFail; layoutRef.current = onLayout; missingRef.current = onMissing })
 
   useEffect(() => {
     const host = hostRef.current
@@ -268,7 +271,7 @@ export default function TreeCanvas3D({ graph, selectedId, meId = null, onSelect,
     const home = () => flyTo(HOME.pos.clone().sub(HOME.tgt).multiplyScalar(narrow() ? 1.35 : 1).add(HOME.tgt), HOME.tgt.clone())
     const focus = (id: string) => {
       const p = pos.get(id)
-      if (!p) return
+      if (!p) { missingRef.current?.(id); return }
       controls.autoRotate = false
       const out = new THREE.Vector3(p.x, 0, p.z)
       if (out.lengthSq() < 0.01) out.set(0, 0, 1)
@@ -317,7 +320,7 @@ export default function TreeCanvas3D({ graph, selectedId, meId = null, onSelect,
     ro.observe(host)
     size()
     if (narrow()) camera.position.copy(HOME.pos.clone().sub(HOME.tgt).multiplyScalar(1.35).add(HOME.tgt))
-    if (selRef.current && pos.has(selRef.current)) focus(selRef.current)
+    if (selRef.current) focus(selRef.current)
     renderer.setAnimationLoop((now) => {
       if (glide) {
         const t = Math.min(1, (now - glide.t0) / 900), e2 = ease(t)
