@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowDownFromLine, ArrowRightFromLine, BookOpen, ArrowUpToLine, ChevronsDownUp, ChevronsUpDown, GitFork, Minus, Plus, Search, TreeDeciduous, UserRound } from 'lucide-react'
+import { ArrowDownFromLine, ArrowRightFromLine, BookOpen, ArrowUpToLine, ChevronsDownUp, ChevronsUpDown, GitFork, Minus, Plus, Search, TreeDeciduous, UserRound, X } from 'lucide-react'
 import { useTree, useTreeData } from '../lib/queries'
 import { buildGraph } from '../lib/graph'
 import TreeCanvas, { type LayoutInfo, type Orient, type TreeCanvasHandle } from '../components/TreeCanvas'
@@ -34,7 +34,10 @@ export default function ChartPage() {
   })
   // Map or 3D tree, remembered per device. Everyone starts on the map.
   const [view, setViewState] = useState<View>(() => { try { return localStorage.getItem('sft-view') === '3d' ? '3d' : 'map' } catch { return 'map' } })
-  const setView = (v: View) => { setViewState(v); try { localStorage.setItem('sft-view', v) } catch { /* ignore */ } }
+  // A one-time note by the switch, so relatives notice the 3D tree. Gone once they open it or close the note.
+  const [intro, setIntro] = useState(() => { try { return !localStorage.getItem('sft-3d-intro') } catch { return false } })
+  const closeIntro = () => { setIntro(false); try { localStorage.setItem('sft-3d-intro', '1') } catch { /* ignore */ } }
+  const setView = (v: View) => { setViewState(v); try { localStorage.setItem('sft-view', v) } catch { /* ignore */ } if (v === '3d') closeIntro() }
   const fail3d = (reason: 'webgl' | 'empty') => {
     setView('map')
     toast('error', 'Back to the map', reason === 'webgl' ? 'This device or browser can’t show the 3D tree.' : 'The 3D tree grows from the founding couple, and there isn’t one in this tree yet.')
@@ -82,7 +85,7 @@ export default function ChartPage() {
         : <TreeCanvas graph={graph} treeId={treeId} orient={orient} selectedId={selected?.id ?? null} meId={meId} startId={personId ? null : meId} onSelect={select} handleRef={canvas} onLayout={setInfo} />}
 
       {/* Title block, on its own paper so connectors never run behind the words */}
-      <div className="pointer-events-none absolute top-3 left-3 z-10 grid max-w-[52%] sm:max-w-[60%] gap-0.5 rounded-md bg-paper/95 px-2 py-1 sm:top-5 sm:left-6">
+      <div className="pointer-events-none absolute top-3 left-3 z-10 grid max-w-[40%] sm:max-w-[60%] gap-0.5 rounded-md bg-paper/95 px-2 py-1 sm:top-5 sm:left-6">
         <h1 className="truncate text-[20px] leading-tight text-ink sm:text-[24px]">{tree?.name ?? ''}</h1>
         <p className="text-[14px] text-ink-mute sm:text-[15px]">{info.people} {info.people === 1 ? 'person' : 'people'} across {(words[info.generations] ?? String(info.generations)).toLowerCase()} generation{info.generations === 1 ? '' : 's'}</p>
       </div>
@@ -99,22 +102,32 @@ export default function ChartPage() {
         </button>
       )}
 
-      {/* Map or 3D tree, and Find */}
-      <div className="absolute top-4 right-4 sm:top-6 sm:right-8 z-10 flex items-center gap-2">
-        <div role="group" aria-label="How to show the tree" className="flex h-9 overflow-hidden rounded border border-line bg-white text-[15px]">
-          {([['map', 'Map', <GitFork key="i" size={15} />], ['3d', '3D tree', <TreeDeciduous key="i" size={15} />]] as const).map(([v, label, icon]) => (
-            <button key={v} aria-pressed={view === v} aria-label={label} title={v === '3d' ? 'See the family as a tree you can turn' : 'See the family chart'} onClick={() => { if (view !== v) setView(v) }}
-              className={`flex items-center gap-1.5 px-2.5 sm:px-3 ${view === v ? 'bg-moss text-cream' : 'text-ink-soft hover:bg-moss-light'}`}>
-              {icon}<span className="hidden sm:inline">{label}</span>
-            </button>
-          ))}
+      {/* The view switch (flat map or 3D tree, always labelled) and Find */}
+      <div className="absolute top-3 right-3 sm:top-6 sm:right-8 z-10">
+        <div className="flex items-center gap-2">
+          <div role="radiogroup" aria-label="Show the family as" className="flex rounded-full border border-moss/40 bg-white p-1 shadow-float">
+            {([['map', 'Flat map', 'Map', <GitFork key="i" size={16} />], ['3d', '3D tree', '3D', <TreeDeciduous key="i" size={16} />]] as const).map(([v, label, short, icon]) => (
+              <button key={v} role="radio" aria-checked={view === v} aria-label={label} title={v === '3d' ? 'See the family as a tree you can turn' : 'See the family as a flat chart'} onClick={() => { if (view !== v) setView(v) }}
+                className={`flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-[15px] transition-colors sm:min-h-8 sm:px-3.5 ${view === v ? 'bg-moss text-cream' : 'text-ink hover:bg-moss-light'}`}>
+                {icon}<span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span>
+              </button>
+            ))}
+          </div>
+          <button className="flex h-11 w-11 sm:h-10 sm:w-[240px] items-center justify-center sm:justify-start gap-2 rounded-full border border-line bg-white sm:px-4 text-[14px] italic text-ink-mute hover:border-moss" onClick={() => setPicking(true)} aria-label="Find a relative">
+            <Search size={15} /> <span className="hidden sm:inline">Find a relative</span>
+          </button>
         </div>
-        <button className="flex h-9 w-9 sm:w-[240px] items-center justify-center sm:justify-start gap-2 rounded border border-line bg-white sm:px-3 text-[14px] italic text-ink-mute hover:border-moss" onClick={() => setPicking(true)} aria-label="Find a relative">
-          <Search size={15} /> <span className="hidden sm:inline">Find a relative</span>
-        </button>
       </div>
 
-      <p className="pointer-events-none absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 rounded bg-paper/95 px-2 py-0.5 text-[14px] italic text-ink-mute sm:block">{view === '3d' ? 'Drag to turn the tree, scroll to zoom, and select anyone to see them. The founders sit at the trunk.' : 'Drag to move around, scroll to zoom, and fold a branch with the − under a couple.'}</p>
+      {intro && view === 'map' && !selected && (
+        <div className="absolute inset-x-3 bottom-16 z-10 rounded-md border border-brass-light bg-white p-3 pr-9 text-[14px] leading-snug text-ink-soft shadow-card sm:inset-x-auto sm:top-[76px] sm:right-[280px] sm:bottom-auto sm:w-[260px]">
+          <span className="absolute -top-1.5 right-8 hidden h-3 w-3 rotate-45 border-t border-l border-brass-light bg-white sm:block" aria-hidden="true" />
+          <span className="text-ink">New: the 3D tree.</span> Tap <span className="font-medium text-moss">3D</span><span className="hidden font-medium text-moss sm:inline"> tree</span> at the top to see the family grow from the founders, and <span className="font-medium text-moss">Map</span> to come back to this chart.
+          <button onClick={closeIntro} className="absolute top-1.5 right-1.5 rounded-full p-1.5 text-ink-mute hover:bg-paper" aria-label="Close this note"><X size={14} /></button>
+        </div>
+      )}
+
+      <p className="pointer-events-none absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 rounded bg-paper/95 px-2 py-0.5 text-[14px] italic text-ink-mute sm:block">{view === '3d' ? 'Drag to turn the tree, scroll to zoom, and select anyone to see them. Flat map, at the top, goes back to the chart.' : 'Drag to move around, scroll to zoom, and fold a branch with the − under a couple.'}</p>
 
       {/* Zoom controls, above the minimap */}
       <div className={`absolute right-4 bottom-4 sm:right-8 ${view === '3d' ? 'sm:bottom-7' : 'sm:bottom-[160px]'} z-10 flex overflow-hidden rounded border border-line bg-white text-ink ${selected ? "hidden sm:flex" : ""}`}>
