@@ -8,8 +8,10 @@ import { useMeId } from '../lib/profile'
 import { relationTo } from '../lib/kin'
 
 /** Bottom-left spotlight card from the Kinfolk design: disc, name, born line, one-paragraph summary, brass/moss actions. */
-export default function PersonSpotlight({ person: p, graph, treeId, onClose, onJump, onAddRelative }: {
+export default function PersonSpotlight({ person: p, graph, treeId, onClose, onJump, onAddRelative, glass = false }: {
   person: Person; graph: Graph; treeId: string; onClose: () => void; onJump: (id: string) => void; onAddRelative?: () => void
+  /** Frosted glass over the 3D tree, so the branches show softly through the card. */
+  glass?: boolean
 }) {
   const { data: photo } = useSignedUrl(p.photo_path, '480x0')
   const meId = useMeId()
@@ -37,7 +39,7 @@ export default function PersonSpotlight({ person: p, graph, treeId, onClose, onJ
   )
 
   return (
-    <aside className="absolute inset-x-0 bottom-0 z-20 max-h-[62%] overflow-y-auto rounded-t-xl border border-line bg-white p-5 shadow-sheet sm:inset-x-auto sm:bottom-7 sm:left-8 sm:max-h-none sm:w-[300px] sm:rounded-md sm:shadow-card" style={{ animation: 'riseIn .3s cubic-bezier(.2,.8,.2,1)', paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
+    <aside className={`absolute inset-x-0 bottom-0 z-20 max-h-[62%] overflow-y-auto rounded-t-xl border p-5 ${glass ? 'border-white/80 bg-paper/75 backdrop-blur-xl backdrop-saturate-150' : 'border-line bg-white'} shadow-sheet sm:inset-x-auto sm:bottom-7 sm:left-8 sm:max-h-none sm:w-[300px] ${glass ? 'sm:rounded-2xl' : 'sm:rounded-md'} sm:shadow-card`} style={{ animation: 'riseIn .3s cubic-bezier(.2,.8,.2,1)', paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
       <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden" />
       <button onClick={onClose} className="absolute top-3 right-3 rounded-full p-1 text-ink-mute hover:bg-paper" aria-label="Close"><X size={14} /></button>
       <div className="flex items-center gap-3">
