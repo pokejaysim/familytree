@@ -4,7 +4,7 @@ import { BookOpen, GitFork, Newspaper, Plus, Search, CirclePlay } from 'lucide-r
 import { replayWelcome } from '../lib/welcome'
 import EmptyState from '../components/EmptyState'
 import { useCreateTree, useTree, useTreeData, useTrees } from '../lib/queries'
-import { useIsAdmin } from '../lib/profile'
+import { useIsAdmin, useProfile } from '../lib/profile'
 import { buildGraph } from '../lib/graph'
 import { foundersOf, generationsBelow, WORDS } from '../lib/kin'
 import { fullName, lifespan } from '../lib/dates'
@@ -12,7 +12,8 @@ import AppHeader from '../components/AppHeader'
 import SupportLine from '../components/SupportLine'
 import Modal from '../components/Modal'
 import Avatar from '../components/Avatar'
-import PersonPicker from '../components/PersonPicker'
+import PersonPicker, { personHint } from '../components/PersonPicker'
+import FindYourselfModal from '../components/FindYourselfModal'
 import IntroPane from '../components/IntroPane'
 import GettingStarted from '../components/GettingStarted'
 import { useLatestNews } from '../lib/news'
@@ -79,10 +80,12 @@ function Cover({ treeId }: { treeId: string }) {
   const { data: tree } = useTree(treeId)
   const { data } = useTreeData(treeId)
   const isAdmin = useIsAdmin()
+  const { data: profile } = useProfile()
   const graph = useMemo(() => (data ? buildGraph(data) : null), [data])
   const founders = useMemo(() => (graph ? foundersOf(graph) : []), [graph])
   const gens = graph && founders[0] ? generationsBelow(graph, founders[0]) : 0
   const [finding, setFinding] = useState(false)
+  const [findingMe, setFindingMe] = useState(false)
   const [reading, setReading] = useState(false)
   if (!tree) return <p className="p-6 text-ink-mute">Loading…</p>
 
@@ -120,11 +123,14 @@ function Cover({ treeId }: { treeId: string }) {
           <CirclePlay size={17} /> Watch the welcome video
         </button>
       </div>
-      <GettingStarted treeId={treeId} hasForeword={!!(tree.foreword || tree.intro)} onFind={() => setFinding(true)} onRead={() => setReading(true)} />
+      <GettingStarted treeId={treeId} hasForeword={!!(tree.foreword || tree.intro)} onFind={() => setFindingMe(true)} onRead={() => setReading(true)} />
       {finding && data && (
         <Modal title="Find a relative" onClose={() => setFinding(false)}>
-          <PersonPicker people={data.people} placeholder="Type a name" onPick={(p) => nav(`/trees/${treeId}/people/${p.id}`)} />
+          <PersonPicker people={data.people} hint={(p) => personHint(graph, p)} placeholder="Type a name, nickname or maiden name" onPick={(p) => nav(`/trees/${treeId}/people/${p.id}`)} />
         </Modal>
+      )}
+      {findingMe && data && profile && (
+        <FindYourselfModal treeId={treeId} data={data} profile={profile} onClose={() => setFindingMe(false)} />
       )}
       {reading && <IntroPane tree={tree} canEdit={isAdmin} onClose={() => setReading(false)} onOpenMap={() => nav(`/trees/${treeId}/chart`)} />}
     </section>

@@ -221,7 +221,8 @@ function ThisIsMe({ person }: { person: Person }) {
     <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-mute"><Clock3 size={15} className="text-brass" /> Waiting for us to confirm this is you.
       <button className="text-brass underline underline-offset-2 hover:text-moss" onClick={() => claim.mutate(null)}>Cancel</button></p>
   )
-  if (profile.person_id || !person.is_living) return null
+  const livingOrUndated = person.is_living || (!person.death_date && !person.death_date_sort)
+  if (profile.person_id || !livingOrUndated) return null
   return (
     <button className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-moss px-3 py-1 text-sm text-moss hover:bg-moss-light" onClick={() => { if (confirm(`Link your account to ${fullName(person)}? We’ll confirm it.`)) claim.mutate(person.id) }}>
       <UserRound size={15} /> This is me

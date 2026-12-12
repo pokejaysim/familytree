@@ -5,7 +5,7 @@ import { useTree, useTreeData } from '../lib/queries'
 import { buildGraph } from '../lib/graph'
 import TreeCanvas, { type LayoutInfo, type Orient, type TreeCanvasHandle } from '../components/TreeCanvas'
 import PersonSpotlight from '../components/PersonSpotlight'
-import PersonPicker from '../components/PersonPicker'
+import PersonPicker, { personHint } from '../components/PersonPicker'
 import Modal from '../components/Modal'
 import { useCanEdit, useIsAdmin, useMeId } from '../lib/profile'
 import EmptyState from '../components/EmptyState'
@@ -149,7 +149,7 @@ export default function ChartPage() {
       {introOpen && tree && <IntroPane tree={tree} canEdit={isAdmin} onClose={() => setIntroOpen(false)} />}
       {picking && (
         <Modal title="Find a relative" onClose={() => setPicking(false)}>
-          <PersonPicker people={data.people} onPick={(p) => { setPicking(false); select(p.id) }} />
+          <PersonPicker people={data.people} hint={(p) => personHint(graph, p)} onPick={(p) => { setPicking(false); select(p.id) }} />
         </Modal>
       )}
     </div>

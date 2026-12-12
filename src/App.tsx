@@ -13,7 +13,8 @@ import HelpPage from './pages/HelpPage'
 import PrivacyPage from './pages/PrivacyPage'
 import { useTreeData, useTrees } from './lib/queries'
 import WelcomeTour from './components/WelcomeTour'
-import { WELCOME_EVENT } from './lib/welcome'
+import FindYourselfModal from './components/FindYourselfModal'
+import { hasRequestedAdd, WELCOME_EVENT } from './lib/welcome'
 import TreesPage from './pages/TreesPage'
 import TreeLayout from './pages/TreeLayout'
 import PeoplePage from './pages/PeoplePage'
@@ -149,24 +150,42 @@ function Welcome() {
   const treeId = trees?.[0]?.id ?? ''
   const { data } = useTreeData(treeId)
   const nav = useNavigate()
-  const [open, setOpen] = useState(false)
+  const [stage, setStage] = useState<'none' | 'tour' | 'find'>('none')
+  const [afterNav, setAfterNav] = useState<string | null>(null)
+  const [isFirstRun, setIsFirstRun] = useState(false)
   const firstTime = !!profile && !profile.welcomed_at
   useEffect(() => {
     // A tick later, so the splash (started by App's own effect, which runs after this one) is already playing.
-    const t = firstTime ? window.setTimeout(() => whenSplashDone().then(() => setOpen(true)), 0) : undefined
+    const t = firstTime ? window.setTimeout(() => whenSplashDone().then(() => { setIsFirstRun(true); setStage('tour') }), 0) : undefined
     return () => window.clearTimeout(t)
   }, [firstTime])
   useEffect(() => {
-    const replay = () => setOpen(true)
+    const replay = () => { setIsFirstRun(false); setAfterNav(null); setStage('tour') }
     window.addEventListener(WELCOME_EVENT, replay)
     return () => window.removeEventListener(WELCOME_EVENT, replay)
   }, [])
-  if (!open || !profile || (treeId && !data)) return null
-  const close = () => {
-    setOpen(false)
+  if (stage === 'none' || !profile || (treeId && !data)) return null
+  const finishTour = (dest: string | null) => {
     if (firstTime) markWelcomed().then(() => qc.invalidateQueries({ queryKey: ['profile'] })).catch(() => { /* plays again next sign-in; harmless */ })
+    const shouldFind = isFirstRun && !profile.person_id && !hasRequestedAdd(profile.id) && !!treeId && !!data && data.people.length > 0
+    if (shouldFind) {
+      setAfterNav(dest)
+      setStage('find')
+    } else {
+      setStage('none')
+      if (dest) nav(dest)
+    }
   }
-  return <WelcomeTour data={data} meId={meId} role={profile.role} onClose={close} onStart={() => { close(); nav('/') }} onOpenMap={treeId ? () => { close(); nav(`/trees/${treeId}/chart`) } : null} />
+  const finishFind = () => {
+    const dest = afterNav
+    setStage('none')
+    setAfterNav(null)
+    if (dest) nav(dest)
+  }
+  if (stage === 'find' && data) {
+    return <FindYourselfModal treeId={treeId} data={data} profile={profile} firstTime onClose={finishFind} />
+  }
+  return <WelcomeTour data={data} meId={meId} role={profile.role} onClose={() => finishTour(null)} onStart={() => finishTour('/')} onOpenMap={treeId ? () => finishTour(`/trees/${treeId}/chart`) : null} />
 }
 
 /** Shown when the site can't reach the family tree server. Tries again by itself when the device comes back online. */

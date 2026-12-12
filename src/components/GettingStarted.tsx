@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, Circle, X } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useCanEdit, useProfile } from '../lib/profile'
 import { useMyRequests } from '../lib/changes'
-import { hasReadForeword } from '../lib/welcome'
+import { hasReadForeword, hasRequestedAdd } from '../lib/welcome'
 
 /**
  * A small checklist on the home page for new members: find yourself ("This is me"), read the foreword,
@@ -19,6 +19,13 @@ export default function GettingStarted({ treeId, hasForeword, onFind, onRead }: 
   const canEdit = useCanEdit()
   const hideKey = `sft-getting-started-closed:${uid}`
   const [closed, setClosed] = useState(() => { try { return !!localStorage.getItem(hideKey) } catch { return false } })
+  const [askedAdd, setAskedAdd] = useState(() => (uid ? hasRequestedAdd(uid) : false))
+  useEffect(() => {
+    setAskedAdd(uid ? hasRequestedAdd(uid) : false)
+    const sync = () => setAskedAdd(uid ? hasRequestedAdd(uid) : false)
+    window.addEventListener('sft-requested-add', sync)
+    return () => window.removeEventListener('sft-requested-add', sync)
+  }, [uid])
   if (!profile || !uid || closed || mine === undefined) return null
 
   const linked = profile.person_status === 'approved'
@@ -26,12 +33,13 @@ export default function GettingStarted({ treeId, hasForeword, onFind, onRead }: 
   const button = 'btn-ghost shrink-0'
   const steps: { done: boolean; title: string; text: string; action?: ReactNode }[] = [
     {
-      done: linked || asked,
+      done: linked || asked || askedAdd,
       title: 'Find yourself in the tree',
       text: linked ? 'Done. Your card is marked You, and every page says how that person is related to you.'
         : asked ? 'Done. We’ll confirm it’s you.'
-        : 'Open your own page and tap This is me under your name.',
-      action: !(linked || asked) && <button className={button} onClick={onFind}>Find yourself</button>,
+        : askedAdd ? 'Done. You asked to be added to the tree — we’ll add you and link your account.'
+        : 'Link your account to your spot on the tree, or tell us where you fit if you aren’t in it yet.',
+      action: !(linked || asked || askedAdd) && <button className={button} onClick={onFind}>Find yourself</button>,
     },
     ...(hasForeword ? [{
       done: hasReadForeword(treeId),

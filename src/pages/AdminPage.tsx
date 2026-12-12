@@ -4,7 +4,7 @@ import { AlertTriangle, Check, CheckCircle2, Copy, KeyRound, Link2, Mail, Refres
 import type { ReactNode } from 'react'
 import AppHeader from '../components/AppHeader'
 import Modal from '../components/Modal'
-import PersonPicker from '../components/PersonPicker'
+import PersonPicker, { personHint } from '../components/PersonPicker'
 import TreeSettingsForm from '../components/TreeSettingsForm'
 import GoogleSetup from '../components/GoogleSetup'
 import { ClaimCard, HistoryRow, RequestCard } from '../components/ReviewCards'
@@ -14,6 +14,7 @@ import { usePerson, useTreeData, useTrees } from '../lib/queries'
 import { useAuth } from '../lib/auth'
 import { errorMessage } from '../lib/pb'
 import { fullName } from '../lib/dates'
+import { buildGraph, type Graph } from '../lib/graph'
 import { toast } from '../lib/toast'
 import { sendTestEmail, useSiteHealth, type SiteHealth } from '../lib/health'
 import type { Person } from '../lib/types'
@@ -31,6 +32,7 @@ export default function AdminPage() {
   const { data: history = [] } = useRecentHistory(isAdmin)
   const { data: trees } = useTrees()
   const { data: tree } = useTreeData(trees?.[0]?.id ?? '')
+  const graph = useMemo(() => (tree ? buildGraph(tree) : null), [tree])
   const [q, setQ] = useState('')
   const names = useMemo(() => new Map(members.map((m) => [m.id, m.name || m.email])), [members])
   if (!isAdmin) return <div className="flex h-full flex-col"><AppHeader /><p className="p-6 text-ink-mute">Only admins can see this page.</p></div>
@@ -43,7 +45,7 @@ export default function AdminPage() {
   const t = q.toLowerCase().trim()
   const shown = t ? approved.filter((m) => `${m.name ?? ''} ${m.email}`.toLowerCase().includes(t)) : approved
   const linkedElsewhere = (m: Profile) => members.filter((o) => o.id !== m.id && o.person_status === 'approved' && o.person_id).map((o) => o.person_id!)
-  const row = (m: Profile) => <MemberRow key={m.id} m={m} isMe={m.id === session?.user.id} people={tree?.people ?? []} taken={linkedElsewhere(m)} />
+  const row = (m: Profile) => <MemberRow key={m.id} m={m} isMe={m.id === session?.user.id} people={tree?.people ?? []} graph={graph} taken={linkedElsewhere(m)} />
 
   return (
     <div className="flex h-full flex-col">
@@ -271,7 +273,7 @@ function JoinCard({ m }: { m: Profile }) {
 
 const ROLE_NAME: Record<MemberRole, string> = { viewer: 'View only', editor: 'Contributor', admin: 'Admin' }
 
-function MemberRow({ m, isMe, people, taken }: { m: Profile; isMe: boolean; people: Person[]; taken: string[] }) {
+function MemberRow({ m, isMe, people, graph, taken }: { m: Profile; isMe: boolean; people: Person[]; graph: Graph | null; taken: string[] }) {
   const review = useReviewMember()
   const sender = useSender(m)
   const [linking, setLinking] = useState(false)
@@ -314,7 +316,7 @@ function MemberRow({ m, isMe, people, taken }: { m: Profile; isMe: boolean; peop
           <button className="btn-ghost" disabled={review.isPending} onClick={() => review.mutate({ id: m.id, status: 'approved', role: 'editor' }, { onSuccess: () => toast('saved', `${who} is back in`, `They’ll get an email at ${m.email} to say so.`) })}><Check size={15} /> Let them back in</button>
         )}
       </div>
-      {linking && <LinkModal m={m} people={people} taken={taken} onClose={() => setLinking(false)} />}
+      {linking && <LinkModal m={m} people={people} graph={graph} taken={taken} onClose={() => setLinking(false)} />}
     </li>
   )
 }
@@ -324,7 +326,7 @@ function LinkedPerson({ id }: { id: string }) {
   return p ? <Link to={`/trees/${p.tree_id}/people/${p.id}`} className="text-moss underline underline-offset-4">{fullName(p)}</Link> : <span className="text-ink-mute">…</span>
 }
 
-function LinkModal({ m, people, taken, onClose }: { m: Profile; people: Person[]; taken: string[]; onClose: () => void }) {
+function LinkModal({ m, people, graph, taken, onClose }: { m: Profile; people: Person[]; graph: Graph | null; taken: string[]; onClose: () => void }) {
   const link = useLinkMember()
   const who = m.name || m.email
   const pick = async (person: string | null) => {
@@ -338,7 +340,7 @@ function LinkModal({ m, people, taken, onClose }: { m: Profile; people: Person[]
     <Modal title={`Who is ${who} in the tree?`} onClose={onClose}>
       <div className="space-y-3">
         <p className="text-[15px] text-ink-mute"><Link2 size={15} className="mr-1 inline align-[-2px]" />Linking shows them as “You” on the map and lets them see how they’re related to everyone. People already linked to another member aren’t listed.</p>
-        <PersonPicker people={people} exclude={taken} placeholder="Type a name" onPick={(p) => pick(p.id)} />
+        <PersonPicker people={people} exclude={taken} hint={(p) => personHint(graph, p)} placeholder="Type a name, nickname or maiden name" onPick={(p) => pick(p.id)} />
         {link.error && <p className="text-[15px] text-danger">{link.error.message}</p>}
         {m.person_status === 'approved' && <button className="text-[15px] text-danger underline underline-offset-4" disabled={link.isPending} onClick={() => pick(null)}>Remove the link</button>}
       </div>
