@@ -477,9 +477,9 @@ export default function TreeCanvas({
   const nodeW = (n: Placed) => (G.down ? G.nodeCross(n) : CARD_W), nodeH = (n: Placed) => (G.down ? CARD_H : G.nodeCross(n))
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative z-[1] h-full w-full">
       <style>{`@keyframes sft-pop { from { transform: scale(.3); opacity: 0 } 65% { transform: scale(1.12); opacity: 1 } to { transform: scale(1); opacity: 1 } }`}</style>
-      <svg ref={svgRef} role="group" aria-label="Family tree map: drag to move around, scroll or pinch to zoom, select a card to see that person" className="h-full w-full cursor-grab touch-none select-none bg-paper active:cursor-grabbing" onClick={() => onSelect(null)}>
+      <svg ref={svgRef} role="group" aria-label="Family tree map: drag to move around, scroll or pinch to zoom, select a card to see that person" className="h-full w-full cursor-grab touch-none select-none bg-transparent active:cursor-grabbing" onClick={() => onSelect(null)}>
         <defs><clipPath id="disc"><circle cx={0} cy={0} r={17} /></clipPath><clipPath id="disc-sm"><circle cx={0} cy={0} r={12} /></clipPath></defs>
         <g transform={t.toString()}>
           {edgesShown.map((e) => (

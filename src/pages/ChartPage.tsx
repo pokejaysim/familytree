@@ -10,6 +10,7 @@ import Modal from '../components/Modal'
 import { useCanEdit, useIsAdmin, useMeId } from '../lib/profile'
 import EmptyState from '../components/EmptyState'
 import IntroPane from '../components/IntroPane'
+import BotanicalBackdrop from '../components/BotanicalBackdrop'
 import { toast } from '../lib/toast'
 import { fullName } from '../lib/dates'
 
@@ -76,8 +77,9 @@ export default function ChartPage() {
   const ctl = 'flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center hover:bg-paper active:bg-moss-light'
 
   return (
-    <div className="relative h-full overflow-hidden">
+    <div className="relative h-full overflow-hidden bg-paper">
       <style>{`@keyframes riseIn { from { transform: translateY(12px); opacity: 0 } to { transform: none; opacity: 1 } }`}</style>
+      {view === 'map' && <BotanicalBackdrop variant="map" />}
       {view === '3d'
         ? <Suspense fallback={<p className="flex h-full items-center justify-center italic text-ink-mute">Growing the tree…</p>}>
             <TreeCanvas3D graph={graph} selectedId={selected?.id ?? null} meId={meId} onSelect={select} handleRef={canvas} onLayout={setInfo} onFail={fail3d} onMissing={offTree} />

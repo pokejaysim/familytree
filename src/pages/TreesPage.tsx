@@ -16,6 +16,7 @@ import PersonPicker, { personHint } from '../components/PersonPicker'
 import FindYourselfModal from '../components/FindYourselfModal'
 import IntroPane from '../components/IntroPane'
 import GettingStarted from '../components/GettingStarted'
+import BotanicalBackdrop from '../components/BotanicalBackdrop'
 import { useLatestNews } from '../lib/news'
 
 /** Home. With one family tree it is that family's cover; with several it lists them. */
@@ -31,33 +32,36 @@ export default function TreesPage() {
   return (
     <div className="flex h-full flex-col">
       <AppHeader />
-      <div className="flex flex-1 flex-col overflow-auto">
-        {only ? <Cover treeId={only.id} /> : (
-          <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
-            <header className="mb-6 sm:mb-8">
-              <h1 className="font-serif text-3xl">Family trees</h1>
-            </header>
-            {isLoading && <p className="text-ink-mute">Loading…</p>}
-            {error && <p className="text-danger">{error.message}</p>}
-            {trees?.length === 0 && (
-              <EmptyState art="first-branch" title="No family trees yet." text={canEdit ? 'Create a tree, then add your first relative.' : 'No trees have been shared with you yet.'} action={canEdit ? { label: 'Create a tree', onClick: () => setOpen(true) } : undefined} />
-            )}
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {trees?.map((t) => (
-                <li key={t.id}>
-                  <Link to={`/trees/${t.id}`} className="card block transition-colors hover:border-moss">
-                    <h2 className="font-serif text-xl">{t.name}</h2>
-                    {t.description && <p className="mt-1 text-[15px] text-ink-mute">{t.description}</p>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-paper">
+        <BotanicalBackdrop variant="home" />
+        <div className="relative z-10 flex h-full flex-col overflow-auto">
+          {only ? <Cover treeId={only.id} /> : (
+            <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
+              <header className="mb-6 sm:mb-8">
+                <h1 className="font-serif text-3xl">Family trees</h1>
+              </header>
+              {isLoading && <p className="text-ink-mute">Loading…</p>}
+              {error && <p className="text-danger">{error.message}</p>}
+              {trees?.length === 0 && (
+                <EmptyState art="first-branch" title="No family trees yet." text={canEdit ? 'Create a tree, then add your first relative.' : 'No trees have been shared with you yet.'} action={canEdit ? { label: 'Create a tree', onClick: () => setOpen(true) } : undefined} />
+              )}
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {trees?.map((t) => (
+                  <li key={t.id}>
+                    <Link to={`/trees/${t.id}`} className="card block transition-colors hover:border-moss">
+                      <h2 className="font-serif text-xl">{t.name}</h2>
+                      {t.description && <p className="mt-1 text-[15px] text-ink-mute">{t.description}</p>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="mx-auto w-full max-w-5xl px-4 pb-8 sm:px-8">
+            <p className="mt-2 text-[16px] text-ink-soft">Know something the tree is missing? <Link to="/contribute" className="text-brass underline underline-offset-4 hover:text-moss">See how to add it</Link>.</p>
+            {canEdit && trees && trees.length > 0 && <button className="btn-ghost mt-4" onClick={() => setOpen(true)}><Plus size={16} /> Start another tree</button>}
+            <SupportLine variant="compact" />
           </div>
-        )}
-        <div className="mx-auto w-full max-w-5xl px-4 pb-8 sm:px-8">
-          <p className="mt-2 text-[16px] text-ink-soft">Know something the tree is missing? <Link to="/contribute" className="text-brass underline underline-offset-4 hover:text-moss">See how to add it</Link>.</p>
-          {canEdit && trees && trees.length > 0 && <button className="btn-ghost mt-4" onClick={() => setOpen(true)}><Plus size={16} /> Start another tree</button>}
-          <SupportLine variant="compact" />
         </div>
       </div>
       {open && (
@@ -95,12 +99,12 @@ function Cover({ treeId }: { treeId: string }) {
         <figure className="order-first flex justify-center gap-4 sm:gap-8 lg:order-last">
           {founders.map((p) => (
             <Link key={p.id} to={`/trees/${treeId}/people/${p.id}`} className="group flex min-w-0 flex-col items-center text-center">
-              <span className="rounded-full p-1 ring-1 ring-line transition-colors group-hover:ring-brass">
+              <span className="rounded-full bg-paper/90 p-1 ring-1 ring-line transition-colors group-hover:ring-brass">
                 <span className="hidden sm:block"><Avatar person={p} size={200} /></span>
                 <span className="sm:hidden"><Avatar person={p} size={120} /></span>
               </span>
-              <span className="mt-3 text-[18px] leading-tight text-ink">{fullName(p)}</span>
-              <span className="text-[15px] text-ink-mute">{lifespan(p)}</span>
+              <span className="mt-3 rounded bg-paper/80 px-2 py-0.5 text-[18px] leading-tight text-ink">{fullName(p)}</span>
+              <span className="rounded bg-paper/75 px-2 text-[15px] text-ink-mute">{lifespan(p)}</span>
             </Link>
           ))}
         </figure>

@@ -4,6 +4,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import { errorMessage, pb } from '../lib/pb'
 import { signedIn, signedInBefore, useGoogleSignIn } from '../lib/signin'
 import BrandPanel from '../components/BrandPanel'
+import BotanicalBackdrop from '../components/BotanicalBackdrop'
 import GoogleButton, { OrUseEmail } from '../components/GoogleButton'
 
 type Mode = 'welcome' | 'signin' | 'signup' | 'reset'
@@ -77,9 +78,11 @@ export default function LoginPage({ notice }: { notice?: Notice }) {
   const brand = <div className="mb-3 text-[22px] font-medium text-moss lg:hidden">Sim Family Tree</div>
 
   return (
-    <div className="flex h-full overflow-y-auto bg-paper p-4" style={{ paddingTop: 'calc(1rem + env(safe-area-inset-top))', paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}>
-      <div className="mx-auto my-auto flex w-full max-w-4xl items-center justify-center gap-10">
-      <BrandPanel />
+    <div className="relative h-full overflow-hidden bg-paper">
+      <BotanicalBackdrop variant="login" />
+      <div className="relative z-10 flex h-full overflow-y-auto p-4" style={{ paddingTop: 'calc(1rem + env(safe-area-inset-top))', paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}>
+        <div className="mx-auto my-auto flex w-full max-w-4xl items-center justify-center gap-10">
+        <BrandPanel />
       {mode === 'welcome' ? (
         <section className="card w-full max-w-sm space-y-5">
           <div>
@@ -134,6 +137,7 @@ export default function LoginPage({ notice }: { notice?: Notice }) {
           {help}
         </form>
       )}
+        </div>
       </div>
     </div>
   )
