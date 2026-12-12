@@ -551,7 +551,7 @@ function FoldToggle({ orient, kids, hidden, dots, onToggle }: { orient: Orient; 
   return (
     <g transform={down ? `translate(0,${edge + 16})` : `translate(${edge + 16},0)`} className="cursor-pointer" onClick={stop}>
       <title>{`Hide ${kids === 1 ? 'this child' : `these ${kids} children`} and their families`}</title>
-      <circle r={13} fill="transparent" />
+      <circle r={22} fill="transparent" />
       <circle r={8} fill="#fff" stroke="#B9C7B9" strokeWidth={1} />
       <line x1={-4} y1={0} x2={4} y2={0} stroke="#2E4A38" strokeWidth={1.5} />
     </g>

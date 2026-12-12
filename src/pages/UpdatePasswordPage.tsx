@@ -51,8 +51,8 @@ export default function UpdatePasswordPage({ token, onDone }: { token: string; o
   const brand = <div className="mb-3 text-[22px] font-medium text-moss lg:hidden">Sim Family Tree</div>
   const cancel = <button type="button" className="w-full text-[15px] text-ink-mute hover:underline" onClick={() => onDone('')}>Back to sign in</button>
   return (
-    <div className="flex h-full items-center justify-center bg-paper p-4">
-      <div className="flex w-full max-w-4xl items-center justify-center gap-10">
+    <div className="flex h-full overflow-y-auto bg-paper p-4" style={{ paddingTop: 'calc(1rem + env(safe-area-inset-top))', paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}>
+      <div className="mx-auto my-auto flex w-full max-w-4xl items-center justify-center gap-10">
       <BrandPanel />
       {!dead ? (
         <form onSubmit={save} className="card w-full max-w-sm space-y-4">

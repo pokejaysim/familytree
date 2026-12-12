@@ -109,24 +109,29 @@ export default function PersonPage() {
     <div className="mx-auto max-w-6xl space-y-4 p-4 sm:space-y-5 sm:p-6">
       {/* Header */}
       <div className="card flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
-        <div className="relative self-start">
-          <button type="button" className="block rounded-full" title={person.photo_path ? 'View photo' : undefined} onClick={() => { const i = media.findIndex((m) => m.storage_path === person.photo_path); if (i >= 0) setViewing(i) }}><Avatar person={person} size={144} /></button>
-          {canEdit && <button className="absolute -right-1 -bottom-1 rounded-full border border-line bg-white p-1.5 shadow hover:bg-moss-light disabled:opacity-50" disabled={uploadingPhoto} title={uploadingPhoto ? 'Uploading…' : person.photo_path ? 'Change photo' : 'Add a photo'} onClick={() => fileRef.current?.click()}><Camera size={14} /></button>}
+        <div className="flex items-start gap-4 sm:contents">
+        <div className="relative shrink-0 self-start">
+          <button type="button" className="block rounded-full" title={person.photo_path ? 'View photo' : undefined} onClick={() => { const i = media.findIndex((m) => m.storage_path === person.photo_path); if (i >= 0) setViewing(i) }}>
+            <span className="hidden sm:block"><Avatar person={person} size={144} /></span>
+            <span className="sm:hidden"><Avatar person={person} size={96} /></span>
+          </button>
+          {canEdit && <button className="absolute -right-1 -bottom-1 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white shadow hover:bg-moss-light disabled:opacity-50 sm:h-7 sm:w-7" disabled={uploadingPhoto} title={uploadingPhoto ? 'Uploading…' : person.photo_path ? 'Change photo' : 'Add a photo'} onClick={() => fileRef.current?.click()}><Camera size={15} className="sm:h-3.5 sm:w-3.5" /></button>}
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPhoto(f) }} />
         </div>
-        <div className="flex-1">
-          <h1 className="font-serif text-[28px] leading-tight sm:text-[34px]">{displayName(person)}</h1>
-          {relation && <p className="mt-0.5 text-[17px] italic text-brass">{relation.replace(/^your /, 'Your ')}</p>}
-          {!hasDates && lifespan(person) && <p className="text-[16px] text-ink-mute">{lifespan(person)}</p>}
+        <div className="min-w-0 flex-1">
+          <h1 className="font-serif text-[26px] leading-tight [overflow-wrap:anywhere] sm:text-[34px]">{displayName(person)}</h1>
+          {relation && <p className="mt-0.5 text-[16px] italic text-brass sm:text-[17px]">{relation.replace(/^your /, 'Your ')}</p>}
+          {!hasDates && lifespan(person) && <p className="text-[15px] text-ink-mute sm:text-[16px]">{lifespan(person)}</p>}
           {hasDates && (
-            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-[16px]">
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[15px] sm:gap-x-4 sm:text-[16px]">
               {person.birth_date || person.birth_place ? (<><dt className="text-ink-mute">Born</dt><dd>{[person.birth_date, person.birth_place].filter(Boolean).join(', ')}</dd></>) : null}
               {!person.is_living && (person.death_date || person.death_place) ? (<><dt className="text-ink-mute">Died</dt><dd>{[person.death_date, person.death_place].filter(Boolean).join(', ')}</dd></>) : null}
             </dl>
           )}
           <ThisIsMe person={person} />
         </div>
-        <div className="flex flex-wrap gap-1">
+        </div>
+        <div className="flex flex-wrap gap-2 sm:gap-1">
           <Link className="btn-ghost" to={`/trees/${treeId}/chart/${personId}`}><GitFork size={14} /> Chart</Link>
           {canEdit && <button className="btn-ghost" onClick={() => setEditing(true)}><Pencil size={14} /> {isAdmin ? 'Edit' : 'Suggest an edit'}</button>}
           {canEdit && <button className="btn-danger" title={isAdmin ? 'Delete person' : 'Suggest removing this person'} onClick={async () => {
@@ -353,10 +358,12 @@ function Timeline({ treeId, person, canEdit, openToken, send }: { treeId: string
       {events?.length === 0 && !adding && <p className="text-sm text-ink-mute">No events yet.{canEdit ? ' Birth and death are shown above; add schooling, work, moves, baptisms and more here.' : ''}</p>}
       <ul className="divide-y divide-line">
         {events?.map((ev) => (
-          <li key={ev.id} className="group flex items-start gap-3 py-2.5 text-[16px]">
-            <span className="w-28 shrink-0 text-ink-mute">{ev.date_text ?? 'Undated'}</span>
-            <span className="flex-1"><span className="font-medium capitalize">{ev.type}</span>{ev.place && <span className="block text-ink-soft">{ev.place}</span>}{ev.description && <span className="block text-ink-soft">{ev.description}</span>}</span>
-            {canEdit && <button className="text-ink-mute transition-opacity hover:text-danger focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100" title="Remove event" onClick={() => { if (confirm('Remove this event?')) void send(`Remove a life event (${ev.type}) from ${fullName(person)}`, [{ table: 'events', op: 'delete', key: { id: ev.id } }]).catch(() => {}) }}><Trash2 size={14} /></button>}
+          <li key={ev.id} className="group flex items-start gap-2 py-2.5 text-[16px] sm:gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:gap-3">
+              <span className="shrink-0 text-[14px] text-ink-mute sm:w-28 sm:text-[16px]">{ev.date_text ?? 'Undated'}</span>
+              <span className="min-w-0 flex-1"><span className="font-medium capitalize">{ev.type}</span>{ev.place && <span className="block text-ink-soft">{ev.place}</span>}{ev.description && <span className="block text-ink-soft">{ev.description}</span>}</span>
+            </div>
+            {canEdit && <button className="-mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded text-ink-mute transition-opacity hover:text-danger focus-visible:opacity-100 sm:h-auto sm:w-auto sm:p-1 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100" title="Remove event" onClick={() => { if (confirm('Remove this event?')) void send(`Remove a life event (${ev.type}) from ${fullName(person)}`, [{ table: 'events', op: 'delete', key: { id: ev.id } }]).catch(() => {}) }}><Trash2 size={15} /></button>}
           </li>
         ))}
       </ul>

@@ -1,3 +1,4 @@
+import { useRef, type TouchEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
 import type { Graph } from '../lib/graph'
@@ -34,15 +35,24 @@ export default function PersonSpotlight({ person: p, graph, treeId, onClose, onJ
   if (parents.length) bits.push(`${parents.length === 1 ? 'Child' : 'Child'} of ${parents.map(fullName).join(' and ')}.`)
   const summary = p.bio ? p.bio : bits.join(' ')
 
+  const dragY = useRef<number | null>(null)
+  const onSheetStart = (e: TouchEvent) => { if (e.touches.length === 1) dragY.current = e.touches[0].clientY }
+  const onSheetEnd = (e: TouchEvent) => {
+    if (dragY.current !== null && e.changedTouches.length === 1 && e.changedTouches[0].clientY - dragY.current > 60) onClose()
+    dragY.current = null
+  }
+
   const chip = (q: Person) => (
-    <button key={q.id} className="rounded-full border border-line bg-paper px-2.5 py-0.5 text-[13px] hover:border-moss hover:bg-moss-light" onClick={() => onJump(q.id)}>{fullName(q)}</button>
+    <button key={q.id} className="min-h-9 rounded-full border border-line bg-paper px-3 py-1 text-[14px] hover:border-moss hover:bg-moss-light active:bg-moss-light sm:min-h-0 sm:px-2.5 sm:py-0.5 sm:text-[13px]" onClick={() => onJump(q.id)}>{fullName(q)}</button>
   )
 
   return (
-    <aside className={`absolute inset-x-0 bottom-0 z-20 max-h-[62%] overflow-y-auto rounded-t-xl border p-5 ${glass ? 'border-white/80 bg-paper/75 backdrop-blur-xl backdrop-saturate-150' : 'border-line bg-white'} shadow-sheet sm:inset-x-auto sm:bottom-7 sm:left-8 sm:max-h-none sm:w-[300px] ${glass ? 'sm:rounded-2xl' : 'sm:rounded-md'} sm:shadow-card`} style={{ animation: 'riseIn .3s cubic-bezier(.2,.8,.2,1)', paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
-      <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden" />
-      <button onClick={onClose} className="absolute top-3 right-3 rounded-full p-1 text-ink-mute hover:bg-paper" aria-label="Close"><X size={14} /></button>
-      <div className="flex items-center gap-3">
+    <aside className={`absolute inset-x-0 bottom-0 z-20 max-h-[65%] overflow-y-auto overscroll-contain rounded-t-2xl border p-4 pb-5 sm:p-5 ${glass ? 'border-white/80 bg-paper/80 backdrop-blur-xl backdrop-saturate-150' : 'border-line bg-white'} shadow-sheet sm:inset-x-auto sm:bottom-7 sm:left-8 sm:max-h-none sm:w-[300px] ${glass ? 'sm:rounded-2xl' : 'sm:rounded-md'} sm:shadow-card`} style={{ animation: 'riseIn .3s cubic-bezier(.2,.8,.2,1)' }}>
+      <div className="-mt-2 mb-1 flex justify-center py-2 sm:hidden" onTouchStart={onSheetStart} onTouchEnd={onSheetEnd}>
+        <div className="h-1 w-10 rounded-full bg-line" aria-hidden="true" />
+      </div>
+      <button onClick={onClose} className="absolute top-2 right-2 flex h-10 w-10 items-center justify-center rounded-full text-ink-mute hover:bg-paper active:bg-moss-light sm:h-8 sm:w-8" aria-label="Close"><X size={18} className="sm:h-3.5 sm:w-3.5" /></button>
+      <div className="flex items-center gap-3 pr-8">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-moss text-[15px] text-cream">
           {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : initials}
         </span>
@@ -57,9 +67,9 @@ export default function PersonSpotlight({ person: p, graph, treeId, onClose, onJ
       {(parents.length + partners.length + children.length + siblings.length) > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">{[...parents, ...partners, ...siblings, ...children].map(chip)}</div>
       )}
-      <div className="mt-3.5 flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-line pt-3 text-[15px]">
-        <Link to={`/trees/${treeId}/people/${p.id}`} className="text-brass underline-offset-4 hover:underline">Open profile</Link>
-        {onAddRelative && <button className="text-moss hover:underline" onClick={onAddRelative}>Add or correct details</button>}
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line pt-2.5 text-[16px] sm:pt-3 sm:text-[15px]">
+        <Link to={`/trees/${treeId}/people/${p.id}`} className="inline-flex min-h-10 items-center text-brass underline-offset-4 hover:underline sm:min-h-0">Open profile</Link>
+        {onAddRelative && <button className="inline-flex min-h-10 items-center text-moss hover:underline sm:min-h-0" onClick={onAddRelative}>Add or correct details</button>}
       </div>
     </aside>
   )

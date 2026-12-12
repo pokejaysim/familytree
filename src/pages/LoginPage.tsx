@@ -77,8 +77,8 @@ export default function LoginPage({ notice }: { notice?: Notice }) {
   const brand = <div className="mb-3 text-[22px] font-medium text-moss lg:hidden">Sim Family Tree</div>
 
   return (
-    <div className="flex h-full items-center justify-center overflow-auto bg-paper p-4">
-      <div className="flex w-full max-w-4xl items-center justify-center gap-10">
+    <div className="flex h-full overflow-y-auto bg-paper p-4" style={{ paddingTop: 'calc(1rem + env(safe-area-inset-top))', paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}>
+      <div className="mx-auto my-auto flex w-full max-w-4xl items-center justify-center gap-10">
       <BrandPanel />
       {mode === 'welcome' ? (
         <section className="card w-full max-w-sm space-y-5">

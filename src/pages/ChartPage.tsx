@@ -73,7 +73,7 @@ export default function ChartPage() {
     )
 
   const words = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
-  const ctl = 'flex h-9 w-9 items-center justify-center hover:bg-paper'
+  const ctl = 'flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center hover:bg-paper active:bg-moss-light'
 
   return (
     <div className="relative h-full overflow-hidden">
@@ -84,23 +84,23 @@ export default function ChartPage() {
           </Suspense>
         : <TreeCanvas graph={graph} treeId={treeId} orient={orient} selectedId={selected?.id ?? null} meId={meId} startId={personId ? null : meId} onSelect={select} handleRef={canvas} onLayout={setInfo} />}
 
-      {/* Title block, on its own paper so connectors never run behind the words */}
-      <div className="pointer-events-none absolute top-3 left-3 z-10 grid max-w-[40%] sm:max-w-[60%] gap-0.5 rounded-md bg-paper/95 px-2 py-1 sm:top-5 sm:left-6">
-        <h1 className="truncate text-[20px] leading-tight text-ink sm:text-[24px]">{tree?.name ?? ''}</h1>
-        <p className="text-[14px] text-ink-mute sm:text-[15px]">{info.people} {info.people === 1 ? 'person' : 'people'} across {(words[info.generations] ?? String(info.generations)).toLowerCase()} generation{info.generations === 1 ? '' : 's'}</p>
+      {/* Title block + Preface stacked together so they never collide on narrow phones */}
+      <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-[calc(100vw-200px)] flex-col items-start gap-2 sm:top-5 sm:left-6 sm:max-w-[60%]">
+        <div className="grid max-w-full gap-0.5 rounded-md bg-paper/95 px-2 py-1">
+          <h1 className="truncate text-[19px] leading-tight text-ink sm:text-[24px]">{tree?.name ?? ''}</h1>
+          <p className="text-[13px] leading-snug text-ink-mute sm:text-[15px]">{info.people} {info.people === 1 ? 'person' : 'people'} across {(words[info.generations] ?? String(info.generations)).toLowerCase()} generation{info.generations === 1 ? '' : 's'}</p>
+        </div>
+        {(tree?.intro || tree?.foreword) && (
+          <button onClick={() => setIntroOpen(true)} className="pointer-events-auto flex min-h-10 items-center gap-2 rounded border border-line bg-white px-3 py-1.5 text-left shadow-float transition-colors hover:border-moss active:bg-moss-light sm:px-4 sm:py-3">
+            <BookOpen size={17} className="shrink-0 text-moss" />
+            <span className="grid gap-0.5 leading-tight">
+              <span className="text-[15px] sm:text-[16px]">{tree.foreword && tree.intro ? 'Foreword & Preface' : tree.foreword ? (tree.foreword_title || 'Foreword') : (tree.intro_title || 'Introduction')}</span>
+              {[tree.foreword_byline, tree.intro_byline].filter(Boolean).map((b) => <span key={b} className="hidden text-[14px] italic text-ink-mute sm:block">{b}</span>)}
+            </span>
+            <span className="ml-2 hidden text-[15px] text-brass sm:inline">Read</span>
+          </button>
+        )}
       </div>
-
-      {/* Preface note */}
-      {(tree?.intro || tree?.foreword) && (
-        <button onClick={() => setIntroOpen(true)} className="absolute top-[72px] left-4 z-10 flex items-center gap-2.5 rounded border border-line bg-white px-3 py-2 text-left shadow-float transition-colors hover:border-moss sm:top-[96px] sm:left-8 sm:px-4 sm:py-3">
-          <BookOpen size={18} className="shrink-0 text-moss" />
-          <span className="grid gap-0.5 leading-tight">
-            <span className="text-[16px]">{tree.foreword && tree.intro ? 'Foreword & Preface' : tree.foreword ? (tree.foreword_title || 'Foreword') : (tree.intro_title || 'Introduction')}</span>
-            {[tree.foreword_byline, tree.intro_byline].filter(Boolean).map((b) => <span key={b} className="hidden text-[14px] italic text-ink-mute sm:block">{b}</span>)}
-          </span>
-          <span className="ml-2 hidden text-[15px] text-brass sm:inline">Read</span>
-        </button>
-      )}
 
       {/* The view switch (flat map or 3D tree, always labelled) and Find */}
       <div className="absolute top-3 right-3 sm:top-6 sm:right-8 z-10">
@@ -130,7 +130,7 @@ export default function ChartPage() {
       <p className="pointer-events-none absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 rounded bg-paper/95 px-2 py-0.5 text-[14px] italic text-ink-mute sm:block">{view === '3d' ? 'Drag to turn the tree, scroll to zoom, and select anyone to see them. Flat map, at the top, goes back to the chart.' : 'Drag to move around, scroll to zoom, and fold a branch with the − under a couple.'}</p>
 
       {/* Zoom controls, above the minimap */}
-      <div className={`absolute right-4 bottom-4 sm:right-8 ${view === '3d' ? 'sm:bottom-7' : 'sm:bottom-[160px]'} z-10 flex overflow-hidden rounded border border-line bg-white text-ink ${selected ? "hidden sm:flex" : ""}`}>
+      <div className={`absolute right-3 bottom-3 sm:right-8 ${view === '3d' ? 'sm:bottom-7' : 'sm:bottom-[160px]'} z-10 flex overflow-hidden rounded border border-line bg-white text-ink shadow-float ${selected ? "hidden sm:flex" : ""}`}>
         {view === 'map' && <>
         <button className={`${ctl} border-r border-line`} title={orient === 'down' ? 'Turn the map: generations left to right' : 'Turn the map: generations top to bottom'} onClick={() => { select(null); turn() }}>{orient === 'down' ? <ArrowRightFromLine size={16} /> : <ArrowDownFromLine size={16} />}</button>
         {info.collapsed > 0

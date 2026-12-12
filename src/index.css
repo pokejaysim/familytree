@@ -42,8 +42,8 @@
 }
 
 :root { --mask-ink: #000; } /* mask opacity only, never painted */
-html, body, #root { height: 100%; }
-html, body { overflow-x: clip; }
+html, body, #root { height: 100%; height: 100dvh; }
+html, body { overflow-x: clip; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 ::selection { background: var(--color-moss-light); color: var(--color-ink); }
 body { caret-color: var(--color-moss); }
 
@@ -57,12 +57,12 @@ body { background: var(--color-paper); color: var(--color-ink); font-family: var
 
 /* Component recipes live in the components layer, so a utility on the element (pl-9, px-5, mb-0) can still adjust them. */
 @layer components {
-  .btn-primary { @apply inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded px-3.5 py-1.5 text-[15px] font-medium transition-colors bg-moss text-cream hover:bg-moss/90 active:bg-moss/80 disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-ghost { @apply inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded px-3.5 py-1.5 text-[15px] font-medium transition-colors border border-line bg-white text-ink hover:bg-moss-light active:bg-moss-light/70 disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-danger { @apply inline-flex min-h-9 items-center gap-1.5 rounded px-3 py-1.5 text-[15px] font-medium transition-colors text-danger hover:bg-clay/50 disabled:cursor-not-allowed disabled:opacity-50; }
-  .input { @apply w-full rounded border border-field bg-white px-3 py-1.5 text-[16px] focus-visible:border-moss focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:bg-paper disabled:opacity-60; }
+  .btn-primary { @apply inline-flex min-h-11 sm:min-h-9 items-center gap-1.5 whitespace-nowrap rounded px-3.5 py-2 sm:py-1.5 text-[15px] font-medium transition-colors bg-moss text-cream hover:bg-moss/90 active:bg-moss/80 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-ghost { @apply inline-flex min-h-11 sm:min-h-9 items-center gap-1.5 whitespace-nowrap rounded px-3.5 py-2 sm:py-1.5 text-[15px] font-medium transition-colors border border-line bg-white text-ink hover:bg-moss-light active:bg-moss-light/70 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-danger { @apply inline-flex min-h-11 sm:min-h-9 items-center gap-1.5 rounded px-3 py-2 sm:py-1.5 text-[15px] font-medium transition-colors text-danger hover:bg-clay/50 active:bg-clay/70 disabled:cursor-not-allowed disabled:opacity-50; }
+  .input { @apply min-h-11 sm:min-h-9 w-full rounded border border-field bg-white px-3 py-2 sm:py-1.5 text-[16px] focus-visible:border-moss focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:bg-paper disabled:opacity-60; }
   .label { @apply mb-1 block text-[14px] font-medium text-ink-soft; }
-  .card { @apply rounded-md border border-line bg-white p-5; }
+  .card { @apply rounded-md border border-line bg-white p-4 sm:p-5; }
 }
 
 /* Welcome video (components/WelcomeTour.tsx): the small reveals. Movement tied to the clock is done in the component.

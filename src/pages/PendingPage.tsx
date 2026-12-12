@@ -25,8 +25,8 @@ export default function PendingPage({ profile }: { profile: Profile | null }) {
   const first = profile?.name?.trim().split(/\s+/)[0]
 
   return (
-    <div className="flex h-full items-center justify-center overflow-auto bg-paper p-4">
-      <div className="card w-full max-w-md space-y-4 text-center">
+    <div className="flex h-full overflow-y-auto bg-paper p-4" style={{ paddingTop: 'calc(1rem + env(safe-area-inset-top))', paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}>
+      <div className="card mx-auto my-auto w-full max-w-md space-y-4 text-center">
         <img src={treeMark} alt="" width={56} height={56} className="mx-auto" />
         <div className="text-[22px] font-medium text-moss">Sim Family Tree</div>
         <img src={divider} alt="" width={200} height={20} className="mx-auto opacity-90" />

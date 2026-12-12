@@ -140,8 +140,9 @@ export default function TreeCanvas3D({ graph, selectedId, meId = null, onSelect,
     scene.add(new THREE.HemisphereLight(0xffffff, 0xd8cfbd, 1.1))
     const sun = new THREE.DirectionalLight(0xfff3df, 1.6)
     sun.position.set(maxR, top * 2.2 + 6, maxR * 0.8)
+    const phone = window.innerWidth < 640
     sun.castShadow = true
-    sun.shadow.mapSize.set(2048, 2048)
+    sun.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048)
     sun.shadow.radius = 6
     Object.assign(sun.shadow.camera, { left: -maxR - 6, right: maxR + 6, top: maxR + 6, bottom: -maxR - 6, near: 1, far: top * 4 + maxR * 3 })
     scene.add(sun)
@@ -292,9 +293,19 @@ export default function TreeCanvas3D({ graph, selectedId, meId = null, onSelect,
       ray.setFromCamera(ptr, camera)
       return (ray.intersectObjects(all)[0]?.object.userData.id as string | undefined) ?? null
     }
-    let down: { x: number; y: number } | null = null, hover: string | null = null
-    const onDown = (ev: PointerEvent) => { down = { x: ev.clientX, y: ev.clientY } }
-    const onUp = (ev: PointerEvent) => { if (down && Math.hypot(ev.clientX - down.x, ev.clientY - down.y) < 6) selectRef.current(hit(ev)); down = null }
+    let down: { x: number; y: number; id: number } | null = null, hover: string | null = null
+    const activePtrs = new Set<number>()
+    const onDown = (ev: PointerEvent) => {
+      activePtrs.add(ev.pointerId)
+      down = activePtrs.size === 1 ? { x: ev.clientX, y: ev.clientY, id: ev.pointerId } : null
+    }
+    const onUp = (ev: PointerEvent) => {
+      activePtrs.delete(ev.pointerId)
+      const slop = ev.pointerType === 'touch' ? 14 : 6
+      if (down && down.id === ev.pointerId && Math.hypot(ev.clientX - down.x, ev.clientY - down.y) < slop) selectRef.current(hit(ev))
+      down = null
+    }
+    const onCancel = (ev: PointerEvent) => { activePtrs.delete(ev.pointerId); down = null }
     const onMove = (ev: PointerEvent) => {
       if (ev.buttons || ev.pointerType !== 'mouse') return
       const id = hit(ev)
@@ -306,6 +317,7 @@ export default function TreeCanvas3D({ graph, selectedId, meId = null, onSelect,
     }
     renderer.domElement.addEventListener('pointerdown', onDown)
     renderer.domElement.addEventListener('pointerup', onUp)
+    renderer.domElement.addEventListener('pointercancel', onCancel)
     renderer.domElement.addEventListener('pointermove', onMove)
 
     const size = () => {
@@ -321,7 +333,7 @@ export default function TreeCanvas3D({ graph, selectedId, meId = null, onSelect,
     size()
     if (narrow()) camera.position.copy(HOME.pos.clone().sub(HOME.tgt).multiplyScalar(1.35).add(HOME.tgt))
     if (selRef.current) focus(selRef.current)
-    renderer.setAnimationLoop((now) => {
+    const renderLoop = (now: number) => {
       if (glide) {
         const t = Math.min(1, (now - glide.t0) / 900), e2 = ease(t)
         camera.position.lerpVectors(glide.p0, glide.p1, e2)
@@ -330,16 +342,21 @@ export default function TreeCanvas3D({ graph, selectedId, meId = null, onSelect,
       }
       controls.update()
       renderer.render(scene, camera)
-    })
+    }
+    const syncVis = () => renderer.setAnimationLoop(document.hidden ? null : renderLoop)
+    document.addEventListener('visibilitychange', syncVis)
+    syncVis()
 
     return () => {
       alive = false
       sceneApi.current = null
       handleRef.current = null
       ro.disconnect()
+      document.removeEventListener('visibilitychange', syncVis)
       renderer.setAnimationLoop(null)
       renderer.domElement.removeEventListener('pointerdown', onDown)
       renderer.domElement.removeEventListener('pointerup', onUp)
+      renderer.domElement.removeEventListener('pointercancel', onCancel)
       renderer.domElement.removeEventListener('pointermove', onMove)
       controls.removeEventListener('start', stopSpin)
       controls.dispose()
